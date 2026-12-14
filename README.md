@@ -5,7 +5,8 @@ Comparador de precios de supermercados de El Salvador. Descarga el catálogo com
 ## Cómo funciona
 1. `scraper/catalogo.mjs` descarga todo el catálogo de cada tienda activa a `data/catalogo/<tienda>.json` (la base de productos).
 2. `scraper/emparejar.mjs` agrupa los productos equivalentes entre tiendas y genera `data/productos.json`, que lee la página.
-3. Una GitHub Action ejecuta ambos pasos lunes y jueves (o a mano en **Actions → Actualizar precios → Run workflow**).
+3. `scraper/historial.mjs` guarda en `data/historial.json` los precios que cambiaron (sin consultar las tiendas).
+4. Una GitHub Action ejecuta los tres pasos lunes y jueves (o a mano en **Actions → Actualizar precios → Run workflow**).
 
 ## Cómo se decide que dos productos son iguales
 1. **Código de barras (EAN):** la señal más confiable. Solo se usa si su dígito de control es correcto y tiene al menos 8 cifras significativas (los códigos internos cortos de productos a granel no se usan).
@@ -52,6 +53,9 @@ La interfaz está en `index.html` (diseño), `app.js` (comportamiento), `compara
 Cuando eliges o cambias a mano un producto en la tabla de precios de Favoritos, al pie aparece «¿Nos ayudas con las comparaciones que cambiaste? Sí / No». Si dice Sí, la persona ve qué se enviaría y puede **enviarlo al proyecto**. Las coincidencias automáticas nunca se envían.
 - **Enviar al proyecto:** el Worker valida el aporte y crea una *issue* en GitHub con la lista y el JSON. Tú la revisas y le pones la etiqueta `aprobado`: el workflow `aplicar-aporte.yml` la une a `scraper/equivalencias.json` y la cierra con un comentario que dice qué aplicó. **Para descartar una comparación**, antes de poner la etiqueta edita la issue y borra su sección completa (el título «Comparación N» y su tabla): solo se aplican las que sigan en la issue y el JSON del final no se toca. Para rechazar el aporte entero, ciérralo como *not planned*. Si una equivalencia equivocada ya entró, se quita de `scraper/equivalencias.json` y desaparece en la siguiente actualización del catálogo. Nada entra a la base sin tu aprobación. Lo que ya aprobaste o descartaste (las comparaciones que borras de la issue quedan en `scraper/descartadas.json`) no se vuelve a preguntar ni a guardar: si alguien cambia una comparación que ya está en la base, no le sale la pregunta, y si agrega una tienda nueva, solo se envía esa tienda (unida a un producto ya aprobado). El emparejador usa esas equivalencias por id o por enlace y esos productos salen como «Equivalencia verificada».
 - **Activarlo:** (1) crea un token fine-grained de GitHub solo para este repositorio con permiso *Issues: Read and write*; (2) en Cloudflare agrega el secreto `GITHUB_TOKEN_APORTES` y, si el repositorio no es `ivancortez0908-eng/Precio_Canasta`, la variable `GITHUB_REPO`; (3) crea en GitHub la etiqueta `aprobado`.
+
+## Precio en el tiempo
+Cada producto del catálogo y de Mi lista tiene el desplegable **Precio en el tiempo**, que muestra cómo cambió su precio en cada tienda. No hace consultas nuevas. Después de cada actualización, `scraper/historial.mjs` compara los precios recién descargados con los anteriores y guarda en `data/historial.json` solo los que cambiaron. Para rehacer el historial completo desde las versiones guardadas en git: `node scraper/historial.mjs --git`.
 
 ## Categorías
 Debajo del buscador hay una fila de categorías (Carnes, Lácteos y huevos, Frutas y verduras, Panadería y cereales, Abarrotes, Bebidas, Limpieza y hogar, Cuidado personal, Bebé, Otros). Al tocar una, el catálogo y los resultados de las tiendas muestran solo esa categoría; «Todo» las muestra de nuevo. Cada producto lleva una etiqueta de color suave con su categoría.

@@ -1,3 +1,14 @@
+# Bitácora — 14 de diciembre de 2026 (precio en el tiempo)
+
+## Cambios
+- Nuevo `scraper/historial.mjs` (paso 3 de «Actualizar precios»): **no consulta ninguna tienda**. Lee `data/productos.json` y `data/productos-1.json` recién generados y agrega a `data/historial.json` el precio de cada producto por tienda solo cuando cambió. Formato: `fechas`, `tiendas` y `p` = `{"<n.º de tienda>|<id>": [fecha, precio, …]}`.
+- `node scraper/historial.mjs --git` reconstruye el historial desde las versiones de `data/` guardadas en git. Así se armó el archivo inicial: 18 fechas desde el 17 de octubre, 17 398 productos por tienda y 2 818 con cambios de precio. Pesa 563 KB (150 KB comprimido).
+- Catálogo y Mi lista: el desplegable «Precio en el tiempo», debajo del nombre, muestra una línea por tienda con una gráfica pequeña en escalones y el cambio («$2.75 (17/10) → $2.60 (11/12) · bajó 5.5 %»). El archivo se descarga solo la primera vez que se abre. Lo abierto sigue abierto aunque la tabla se vuelva a pintar.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 54 pruebas (nueva: solo se guardan los cambios, el mismo día se corrige, una fecha anterior no reescribe, y la clave de la página es igual a la del scraper).
+- `node tests/interfaz.cjs`: abre «Precio en el tiempo» en el catálogo y revisa el texto de cada tienda y la gráfica.
+
 # Bitácora — 17 de noviembre de 2026 (aportes repetidos, issue #46)
 
 ## Problema

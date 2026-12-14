@@ -260,6 +260,67 @@ document.addEventListener?.("toggle", e => {
     .then(x => { DESC = x && x.actualizado === D.actualizado && x.d && typeof x.d === "object" ? x.d : {}; }).catch(() => { DESC = {}; }).finally(llenar);
   llenar();
 }, true);
+// Precio en el tiempo: data/historial.json (lo arma scraper/historial.mjs con cada actualización, sin consultas extra).
+// Se descarga la primera vez que se abre «Precio en el tiempo». Misma clave que claveHist en scraper/historial.mjs.
+let HIST = null, cargandoHist = null;
+const claveHist = (ti, id, url) => {
+  if (id) return `${ti}|${id}`;
+  const m = String(url || "").match(/productId=(\d+)/);
+  const u = m ? "id:" + m[1] : String(url || "").replace(/^https?:\/\/[^/]+/, "").split("?")[0].replace(/\/+$/, "").toLowerCase();
+  return u ? `${ti}|${u}` : "";
+};
+// Serie de una tienda: [[fecha, precio], …] (solo los cambios)
+const serieHist = (tienda, id, url) => {
+  const ti = HIST?.tiendas?.indexOf(tienda) ?? -1, s = ti < 0 ? null : HIST.p[claveHist(ti, id, url)];
+  const out = [];
+  for (let i = 0; s && i < s.length; i += 2) out.push([HIST.fechas[s[i]], s[i + 1], s[i]]);
+  return out;
+};
+// Línea pequeña en escalones: eje horizontal = todas las fechas del historial
+function lineaHist(s) {
+  const W = 120, H = 26, n = HIST.fechas.length - 1 || 1, ps = s.map(x => x[1]), lo = Math.min(...ps), hi = Math.max(...ps);
+  const X = fi => (fi / n * W).toFixed(1), Y = p => (hi === lo ? H / 2 : 3 + (hi - p) / (hi - lo) * (H - 6)).toFixed(1);
+  let d = `M${X(s[0][2])} ${Y(s[0][1])}`;
+  for (let i = 1; i < s.length; i++) d += ` H${X(s[i][2])} V${Y(s[i][1])}`;
+  return `<svg class="linea" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><path d="${d} H${W}"/></svg>`;
+}
+// Una línea por tienda: «$2.75 (17/10) → $2.60 (11/12) · bajó 5.5 %», o «sin cambios desde el 17/10»
+function textoHist(tiendas) {
+  if (!HIST) return `<p class="msg">${cargandoHist ? "Cargando el historial…" : ""}</p>`;
+  const filas = tiendas.map(([t, id, url]) => [t, serieHist(t, id, url)]).filter(([, s]) => s.length);
+  if (!filas.length) return `<p>Aún no hay historial de este producto.</p>`;
+  return filas.map(([t, s]) => {
+    const a = s[0], b = s.at(-1), cambio = (b[1] - a[1]) / a[1] * 100;
+    const tx = s.length < 2 ? `${fmt(b[1])} sin cambios desde el ${fecha(a[0])}`
+      : `${fmt(a[1])} (${fecha(a[0])}) → ${fmt(b[1])} (${fecha(b[0])}) · ${Math.abs(cambio) < 0.05 ? "igual que al inicio" : `${cambio < 0 ? "bajó" : "subió"} ${Math.abs(cambio).toFixed(1)} %`}${s.length > 2 ? ` · ${s.length - 1} cambios` : ""}`;
+    return `<p class="hfila"><b>${esc(t)}:</b> ${s.length > 1 ? lineaHist(s) : ""}<span>${tx}</span></p>`;
+  }).join("");
+}
+const tiendasItem = it => it.t.map(e => [D.supers[e[0]], e[7], e[2]]);
+const tiendasFavHist = f => Object.entries(f.t).map(([s, v]) => [s, pidDe(v), v.url]);
+// Los abiertos siguen abiertos aunque la tabla se vuelva a pintar (p. ej. al llegar precios)
+const histAbiertos = new Set();
+const hist = (tipo, clave, ts) => {
+  const k = tipo + ":" + clave, open = histAbiertos.has(k);
+  return `<details class="hist" data-tipo="${tipo}" data-k="${esc(String(clave))}"${open ? " open" : ""}><summary>Precio en el tiempo</summary>${open ? textoHist(ts) : ""}</details>`;
+};
+function llenarHist() {
+  document.querySelectorAll?.("details.hist[open]").forEach(x => {
+    const it = x.dataset.tipo === "item" ? D?.items[+x.dataset.k] : null, f = x.dataset.tipo === "fav" ? FAV.find(y => y.id === x.dataset.k) : null;
+    const ts = it ? tiendasItem(it) : f ? tiendasFavHist(f) : [];
+    x.innerHTML = `<summary>Precio en el tiempo</summary>${textoHist(ts)}`;
+  });
+}
+document.addEventListener?.("toggle", e => {
+  const d = e.target;
+  if (!d?.matches?.("details.hist")) return;
+  histAbiertos[d.open ? "add" : "delete"](d.dataset.tipo + ":" + d.dataset.k);
+  if (!d.open) return;
+  cargandoHist ??= fetch("data/historial.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : null))
+    .then(x => { HIST = x && Array.isArray(x.fechas) && x.p ? x : { fechas: [], tiendas: [], p: {} }; })
+    .catch(() => { HIST = { fechas: [], tiendas: [], p: {} }; }).finally(llenarHist);
+  llenarHist();
+}, true);
 const dif = it => { const v = it.t.map(x => x[1]); return it.t.length > 1 ? (Math.max(...v) - Math.min(...v)) / Math.min(...v) : -1; };
 
 // Un texto de solo cifras con dígito de control válido es un código de barras
@@ -314,7 +375,7 @@ function render() {
   if (!r.length) h += `<tr><td colspan="${S.length + 3}">${vacio}</td></tr>`;
   for (const it of r.slice(0, limite)) {
     const min = Math.min(...it.t.map(x => x[1]));
-    h += `<tr><td><div class="pfila">${catConFotos ? foto(it.img, it.c) : ""}<div>${esc(it.n)}<small>${it.m ? `<span class="marca">${esc(it.m)}</span>` : "Marca no indicada"}${tam(it) ? " · " + tam(it) : ""}${etqCat(it.c)}${it.k ? `<span class="tag">${TAG[it.k]}</span>` : ""}</small>${desc(it)}</div></div></td>` +
+    h += `<tr><td><div class="pfila">${catConFotos ? foto(it.img, it.c) : ""}<div>${esc(it.n)}<small>${it.m ? `<span class="marca">${esc(it.m)}</span>` : "Marca no indicada"}${tam(it) ? " · " + tam(it) : ""}${etqCat(it.c)}${it.k ? `<span class="tag">${TAG[it.k]}</span>` : ""}</small>${desc(it)}${hist("item", it.i, tiendasItem(it))}</div></div></td>` +
       S.map((_, si) => {
         const e = it.t.find(x => x[0] === si);
         if (!e) return `<td class="na">—</td>`;
@@ -484,7 +545,7 @@ function pintarFav(fondo = false) {
   const conFotos = FAV.some(f => fotoOk(f.img));
   const filas = FAV.map(f => {
     const ps = Object.values(f.t).map(v => costo(v, f.cant)), min = Math.min(...ps), id = esc(f.id), consultando = pendientes.has(f);
-    const info = `<small>${f.m ? `<span class="marca">${esc(f.m)}</span>` : "Marca no indicada"}${tam(f) ? " · " + tam(f) : ""}</small>`, nombre = esc(f.n) + info;
+    const info = `<small>${f.m ? `<span class="marca">${esc(f.m)}</span>` : "Marca no indicada"}${tam(f) ? " · " + tam(f) : ""}</small>${Object.keys(f.t).length ? hist("fav", f.id, tiendasFavHist(f)) : ""}`, nombre = esc(f.n) + info;
     const img = conFotos ? foto(f.img, categoria(f.n)) : "";
     const acciones = `<small class="consulta">${esc(consultando ? "Consultando las tiendas…" : f.estado || "Precios guardados. Actualiza para consultar las tiendas.")}</small><span class="filafav"><span class="stp"><button data-a="menos" data-id="${id}" aria-label="Menos">−</button><input class="qty" type="number" min="1" max="99" value="${f.cant}" data-id="${id}" aria-label="Cantidad de ${esc(f.n)}"><button data-a="mas" data-id="${id}" aria-label="Más">+</button></span>` +
       `<button class="rm" data-a="rm" data-id="${id}">Quitar</button></span><button class="retry" data-a="refresh" data-id="${id}" ${consultando ? "disabled" : ""}>Consultar tiendas</button>`;
