@@ -24,8 +24,8 @@ header.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:
 .guiabtn:hover{background:var(--best)}.guiabtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.corta{display:none}
 .tabs{flex:1;display:flex;justify-content:center;gap:4px;height:100%}
 main{margin:16px 0;padding:0 16px 60px;display:grid;gap:12px}/* usa todo el ancho: las tablas con muchas tiendas lo aprovechan */
-#p1,#p2,.seccion{display:grid;gap:12px}
-main>*,#p1>*,#p2>*,.seccion>*{min-width:0}/* las tablas anchas se desplazan dentro de .wrap sin ensanchar la página */
+#p1,#p2,#p3,.seccion{display:grid;gap:12px}
+main>*,#p1>*,#p2>*,#p3>*,.seccion>*{min-width:0}/* las tablas anchas se desplazan dentro de .wrap sin ensanchar la página */
 .intro{margin:4px 4px 0}
 .msg{color:var(--mute);margin:0 4px}.warn{color:var(--warn)!important}
 /* tarjetas */
@@ -104,6 +104,16 @@ td small.product-source{font-size:.72rem;white-space:normal;max-width:220px;marg
 button:disabled{opacity:.6;cursor:default}
 /* precio en el tiempo: una línea por tienda con su gráfica en escalones */
 details.hist p.hfila{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}details.hist .linea{flex:none}details.hist .linea path{fill:none;stroke:var(--marca);stroke-width:2;stroke-linejoin:round}
+/* selección de varios productos: casilla junto al nombre y barra fija abajo con «Agregar a una lista» */
+input.sel{width:18px;height:18px;margin:3px 0 0;flex:none;accent-color:var(--marca);cursor:pointer}
+.thsel{display:inline-flex;align-items:center;gap:8px}.thsel input.sel{margin:0}
+tr.elegida td{background:var(--best)}tr.elegida td.best{box-shadow:inset 0 0 0 2px var(--marca)}
+.macc{display:flex;align-items:center;gap:2px}.macc input.sel{width:22px;height:22px;margin:0 6px}
+.selbar{position:sticky;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding:10px 14px;background:var(--surf);border:2px solid var(--marca);border-radius:8px;box-shadow:var(--sh)}
+.selbar #selnum{margin-right:auto;font-weight:600}
+/* grupos de variantes: cuadro para elegir o crear el grupo y resumen de lo más barato */
+.dgnuevo{display:grid;gap:4px;margin-top:8px;font-size:.9rem;color:var(--mute)}.dgnuevo input{font:inherit;padding:8px 12px;border:1px solid var(--borde);border-radius:6px;background:var(--surf);color:var(--ink)}
+#gresumen p{margin:4px 0}#gresumen .gmejor{font-size:1.05rem}
 details{margin-top:4px;font-size:.85rem;color:var(--mute)}details summary{cursor:pointer;padding:3px 0}/* zona táctil ≥ 24 px */details p{margin:4px 0;white-space:normal}
 /* semáforo de la compra */
 .totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:12px}
@@ -211,6 +221,7 @@ a.chip{text-decoration:none}
   .tabs button[aria-selected=true]{border-top-color:var(--marca)}.tabs button:hover{background:none}/* en pantallas táctiles el :hover se queda pegado */
   .tabs button{position:relative}.tabs button .badge{position:absolute;top:5px;left:calc(50% + 6px);font-size:.7rem}
   body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+  .selbar{bottom:calc(68px + env(safe-area-inset-bottom))}.selbar button{min-height:44px}
   .subbarra>h2,.subbarra .titulo{min-width:100%}.subbarra .titulo h2{min-width:0}.infobtn{flex:none;width:44px;height:44px;border-width:10px}.subbarra select,.subbarra label.chk{min-height:44px}.subbarra select{max-width:100%}
   #fbuscar{flex-wrap:nowrap}#fbuscar input{min-width:0}.scanbtn{flex:none;width:44px;padding:0}
   /* zonas táctiles de 44 px en celular */
@@ -218,7 +229,7 @@ a.chip{text-decoration:none}
   .mfila .star{min-width:44px;min-height:44px}details summary{padding:12px 0;line-height:20px}
   .chip{padding:5px 10px}header.top{padding:0 10px}
   /* celular compacto */
-  main{margin-top:10px;gap:8px}.intro{display:none}#p1,#p2,.seccion{gap:8px}
+  main{margin-top:10px;gap:8px}.intro{display:none}#p1,#p2,#p3,.seccion{gap:8px}
   .controls{padding:8px 10px;gap:6px}.controls button{padding:6px 9px;font-size:.8rem}
   .larga{display:none}
   .listas{flex-wrap:nowrap}.listas label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -241,6 +252,7 @@ a.chip{text-decoration:none}
   <nav class="tabs" role="tablist">
     <button id="tab1" role="tab" aria-selected="true" aria-controls="p1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Buscar</span></button>
     <button id="tab2" role="tab" aria-selected="false" aria-controls="p2" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 10H5z"/><path d="M8 10l4-6 4 6"/></svg><span>Mi lista</span> <span id="nf" class="badge">0</span></button>
+    <button id="tab3" role="tab" aria-selected="false" aria-controls="p3" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="8" y="13" width="8" height="7" rx="1.5"/></svg><span>Grupos</span> <span id="ng" class="badge">0</span></button>
   </nav>
   <span class="sp"><button id="guiabtn" class="guiabtn" aria-label="Cómo funciona"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/></svg><span class="larga">Cómo funciona</span><span class="corta">Guía</span></button></span>
 </header>
@@ -284,6 +296,12 @@ a.chip{text-decoration:none}
       <div class="mlista" id="mcat"></div>
       <button id="mas" hidden>Mostrar más</button>
     </section>
+    <div class="selbar" id="selbar" role="region" aria-label="Productos seleccionados" hidden>
+      <span id="selnum" aria-live="polite"></span>
+      <button type="button" id="selquitar">Quitar<span class="larga"> selección</span></button>
+      <button type="button" id="selagregar">Agregar<span class="larga"> a una lista</span></button>
+      <button type="button" id="selagrupar" class="pri">Agrupar<span class="larga"> variantes</span></button>
+    </div>
   </div>
   <div id="p2" role="tabpanel" aria-labelledby="tab2" hidden>
     <div class="controls listas">
@@ -310,6 +328,23 @@ a.chip{text-decoration:none}
       <p class="leyenda"><span><i class="d v"></i>Verde: la más barata (o hasta 2 % más)</span><span><i class="d a"></i>Amarillo: hasta 10 % más cara</span><span><i class="d r"></i>Rojo: más de 10 % más cara o le faltan productos</span></p>
       <p class="msg" id="favmix"></p>
     </section>
+  </div>
+  <div id="p3" role="tabpanel" aria-labelledby="tab3" hidden>
+    <div class="controls listas">
+      <label for="gsel">Grupo</label>
+      <select id="gsel"></select>
+      <div class="menu">
+        <button id="gmenu" class="menubtn" aria-haspopup="menu" aria-expanded="false" aria-controls="gacciones" aria-label="Más opciones del grupo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+        <div id="gacciones" class="menu-lista" role="menu" aria-labelledby="gmenu" hidden>
+          <div class="grupo" role="group"><button role="menuitem" id="grenombrar">Renombrar grupo</button></div>
+          <div class="grupo" role="group"><button role="menuitem" id="gborrar" class="rm">Eliminar grupo</button></div>
+        </div>
+      </div>
+    </div>
+    <p class="msg" id="gmsg" aria-live="polite"></p>
+    <section class="cart" id="gres" hidden><h2>Lo más barato del grupo</h2><div id="gresumen"></div></section>
+    <div class="wrap solo-escritorio"><table id="tgrupo"></table></div>
+    <div class="mlista" id="mgrupo"></div>
   </div>
 </main>
 <section id="ayuda" class="ayuda" hidden aria-live="polite">
@@ -338,6 +373,13 @@ a.chip{text-decoration:none}
   </form>
   <div class="acc dlacc"><button id="dlcancelar" type="button">Cancelar</button><button id="dlguardar" type="button" class="pri">Guardar</button></div>
 </dialog>
+<dialog id="dgrupo" aria-labelledby="dgtit">
+  <h2 id="dgtit">Agrupar variantes</h2>
+  <p class="msg" id="dgprod"></p>
+  <div class="dlopts" id="dgopts" role="radiogroup" aria-label="Grupo"></div>
+  <label class="dgnuevo">Nombre del grupo nuevo<input id="dgnombre" maxlength="40" autocomplete="off"></label>
+  <div class="acc dlacc"><button id="dgcancelar" type="button">Cancelar</button><button id="dgguardar" type="button" class="pri">Guardar</button></div>
+</dialog>
 <dialog id="dscan" aria-labelledby="scantit">
   <h2 id="scantit">Escanear código de barras</h2>
   <div class="scancaja" id="scancaja"><video id="scanvideo" playsinline muted></video><span class="scanlinea" aria-hidden="true"></span></div>
@@ -361,9 +403,9 @@ a.chip{text-decoration:none}
 <section id="imprimir" aria-hidden="true"></section>
 
 <!-- ?v= obliga al navegador a descargar los archivos nuevos junto con esta página: súbelo al cambiar cualquiera de ellos -->
-<script src="config.js?v=2026-12-14-h"></script>
-<script src="comparador.js?v=2026-12-14-h"></script>
-<script src="exportar.js?v=2026-12-14-h"></script>
-<script src="app.js?v=2026-12-14-h"></script>
+<script src="config.js?v=2026-12-14-i"></script>
+<script src="comparador.js?v=2026-12-14-i"></script>
+<script src="exportar.js?v=2026-12-14-i"></script>
+<script src="app.js?v=2026-12-14-i"></script>
 </body>
 </html>

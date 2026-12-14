@@ -20,6 +20,20 @@
 - `node --test tests/canasta.test.cjs`: 54 pruebas (nueva: solo se guardan los cambios, el mismo día se corrige, una fecha anterior no reescribe, y la clave de la página es igual a la del scraper).
 - `node tests/interfaz.cjs`: abre «Precio en el tiempo» en el catálogo y revisa el texto de cada tienda y la gráfica.
 
+# Bitácora — 14 de diciembre de 2026 (seleccionar varios y agrupar variantes)
+
+## Cambios
+- Cada producto del catálogo y de «En las tiendas ahora» tiene una casilla junto al nombre (en celular, junto a la ☆). La casilla del encabezado selecciona lo que se ve y las filas elegidas se marcan en verde.
+- Con algo elegido aparece abajo la barra `#selbar`: «N seleccionado(s) · Quitar selección · Agregar a una lista · **Agrupar variantes**».
+- **Grupos de variantes** (pestaña nueva «Grupos», la tercera): un grupo reúne el mismo producto en sus variantes, incluso de marcas o presentaciones distintas («Leche entera 1 L» de Salud, Australian…). El cuadro `#dgrupo` deja elegir un grupo existente o crear uno nuevo, con un nombre sugerido a partir de las palabras comunes sin marcas. Un producto del catálogo entra con una variante por tienda.
+- La pestaña muestra lo más barato por unidad (solo entre variantes con la misma unidad, la más común del grupo), el precio más bajo, lo más barato en cada tienda y la tabla de variantes con «Quitar». Se guarda en `canasta-sv-grupos-v1`.
+- **Sin consultas a las tiendas:** las variantes del catálogo toman el precio de cada catálogo nuevo (`refrescarGrupos`); las de «Buscar en las tiendas» conservan su precio y su fecha.
+- «Agregar a una lista» (favoritos) sigue disponible para varios a la vez. Solo agrega, sin repetir, y consulta los productos uno a la vez.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 53 pruebas.
+- `node tests/interfaz.cjs`: selecciona todo, crea la lista «Semanal» con 2 productos; vuelve a seleccionar, agrupa con el nombre sugerido «Leche entera 1 L», revisa el resumen, quita una variante y comprueba lo guardado. Capturas de escritorio y celular (3 pestañas abajo) revisadas.
+
 # Bitácora — 17 de noviembre de 2026 (aportes repetidos, issue #46)
 
 ## Problema
