@@ -163,6 +163,25 @@ const server = http.createServer((req, res) => {
     const ancho = await page.locator('#tfav').locator('xpath=..').evaluate(w => w.getBoundingClientRect().width);
     assert.ok(ancho >= 1440 - 32 - 20, `la tabla mide ${ancho}px`);
     if (process.env.CANASTA_CAPTURAS) await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'favoritos-escritorio.png'), fullPage: true });
+    // Encabezados: 1.er clic ordena de mayor a menor (▼), 2.º al revés (▲); queda guardado en el navegador
+    const thSel = page.locator('#tfav th', { hasText: 'Super Selectos' });
+    await thSel.getByRole('button').click();
+    assert.equal(await thSel.getAttribute('aria-sort'), 'descending');
+    assert.match(await thSel.innerText(), /▼/);
+    await page.locator('#tfav th', { hasText: 'Super Selectos' }).getByRole('button').click();
+    assert.equal(await page.locator('#tfav th', { hasText: 'Super Selectos' }).getAttribute('aria-sort'), 'ascending');
+    assert.deepEqual(await page.evaluate(() => { const t = JSON.parse(localStorage.getItem('canasta-sv-tablas-v1')).tfav; return [t.col, t.inv]; }), ['s:Super Selectos', true]);
+    // Ancho: arrastrar el borde del encabezado lo cambia y se guarda; doble clic vuelve a automático
+    const thW = page.locator('#tfav th', { hasText: 'Walmart' }), asa = thW.locator('.asa');
+    const w0 = (await thW.boundingBox()).width, ba = await asa.boundingBox();
+    await page.mouse.move(ba.x + ba.width / 2, ba.y + ba.height / 2); await page.mouse.down();
+    await page.mouse.move(ba.x + ba.width / 2 + 80, ba.y + ba.height / 2, { steps: 4 }); await page.mouse.up();
+    const w1 = (await thW.boundingBox()).width;
+    assert.ok(w1 > w0 + 60, `el ancho pasó de ${w0} a ${w1}`);
+    assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-tablas-v1')).tfav.anchos['s:Walmart'] > 0));
+    await asa.dblclick();
+    assert.ok(Math.abs((await thW.boundingBox()).width - w0) < 2);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-tablas-v1')).tfav.anchos['s:Walmart']), undefined);
     // Descargas: Excel como archivo .xlsx y PDF con la impresión del navegador
     // Menú «⋯»: acciones de la lista agrupadas, las que borran al final; teclado, Esc y tocar fuera lo cierran
     const menu = page.getByRole('button', { name: 'Más opciones de la lista' });

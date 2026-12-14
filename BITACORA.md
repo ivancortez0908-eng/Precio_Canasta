@@ -1,3 +1,14 @@
+# Bitácora — 14 de diciembre de 2026 (tablas ordenables)
+
+## Cambios
+- Las tablas de computadora (catálogo `#tabla`, tiendas `#tv` y Mi lista `#tfav`) se ordenan con clic en el encabezado: 1.er clic, números de mayor a menor y textos de la A a la Z; 2.º clic, al revés. Flecha ▼/▲ en la columna activa (`aria-sort`); los vacíos («—», «Sin coincidencia») siempre al final. En el catálogo se ordena todo el resultado antes de mostrar los primeros 60. Elegir un orden en la lista (`#ord`, `#ordv`) quita el orden por encabezado.
+- El ancho de cada columna se ajusta arrastrando el borde derecho de su encabezado; doble clic lo devuelve a automático. Orden y anchos se guardan en `canasta-sv-tablas-v1` (por nombre de columna, así sirven aunque cambien las tiendas).
+- Tablas compactas: ya no se estiran a todo el ancho, menos espacio entre columnas y números centrados con su encabezado.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 54 pruebas (nueva: orden con vacíos al final e inverso).
+- `node tests/interfaz.cjs`: nuevo paso que ordena por una tienda (▼ y ▲), arrastra un borde, revisa que se guarde y que el doble clic lo devuelva a automático. Capturas de escritorio y PDF revisadas.
+
 # Bitácora — 14 de diciembre de 2026 (precio en el tiempo)
 
 ## Cambios
