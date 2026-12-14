@@ -80,6 +80,7 @@ La pestaña **Buscar en vivo** consulta un solo producto en el momento en cada t
 **Agregar una farmacia o tienda:** en `worker/worker.js` escribe una función como `walmart` o `selectos` (recibe el texto buscado y devuelve `[{id, nombre, marca, precio, url}]`) y agrégala al objeto `TIENDAS`.
 
 ## Probar localmente
+Cada PR (y cada cambio de código en `main`) corre estas pruebas en **Actions → Pruebas**; si fallan, el PR lo muestra en rojo antes de unirlo.
 ```bash
 node scraper/catalogo.mjs && node scraper/emparejar.mjs   # Node 20+
 python3 -m http.server                                    # abre http://localhost:8000
