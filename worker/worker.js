@@ -3,11 +3,16 @@
 // y devuelve los resultados en JSON. Guarda cada consulta 10 minutos en caché para no repetir peticiones.
 const UA = "CanastaSV/1.0 (comparador de precios sin fines de lucro)";
 const MAX = 12; // resultados por tienda
-const VERSION = "2026-11-17"; // aparece en cada respuesta: sirve para saber qué código está desplegado
+const VERSION = "2026-12-14"; // aparece en cada respuesta: sirve para saber qué código está desplegado
 
 // ---- tamaños (misma lógica que scraper/normalizar.mjs) ----
 const RE = /(?<![\d.,])(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|kilos?|grs?|gramos?|g|mg|lbs?|libras?|floz|onzas?|oz|ml|lts?|litros?|l|gal(?:on(?:es)?)?)(?![a-z])/i;
 const RE_UD = /(\d+)\s*(unidades|und|uds?|pzas?|piezas|tabletas|capsulas|cápsulas|tabs?|caps?)(?![a-z])/i;
+// Papel higiénico, toallas, servilletas: «24 Rollos», «6rollos», «24R» cuentan rollos; «2 Pack», paquetes;
+// «48H» o «100 Hojas», hojas (solo si no dice rollos, unidades ni paquetes: «1000 Hojas - 4 Rollos» = 4 rollos)
+const RE_ROLLO = /(\d+)(?:\s*rollos?|r)(?![a-z])/i;
+const RE_PACK = /(\d+)\s*(?:pack|pk)(?![a-z])/i;
+const RE_HOJAS = /(\d+)(?:\s*hojas|h)(?![a-z])/i;
 const limpia = t => (t || "")
   // Onza líquida («fl oz», «fl. oz», «onzas líquidas», «oz líq») → «floz», que se convierte a ml; «oz» u «onzas» solas son de peso
   .replace(/(\d+(?:[.,]\d+)?)\s*(?:fl\.?\s*oz\.?|onzas?\s+l[ií]quidas?|oz\.?\s*l[ií]q(?:uidas?)?\.?)(?![a-z])/gi, "$1 floz")
@@ -40,8 +45,8 @@ function tamano(nombre) {
   }
   if (/\bgalon\b/i.test(t)) return { q: 3785, u: "ml" };
   if (/docena/i.test(t)) return { q: 12, u: "ud" };
-  const ud = t.match(RE_UD);
-  return ud ? { q: +ud[1], u: "ud" } : null;
+  const ud = t.match(RE_ROLLO) || t.match(RE_UD) || t.match(RE_PACK) || t.match(RE_HOJAS);
+  return ud && +ud[1] > 0 ? { q: +ud[1], u: "ud" } : null;
 }
 function porUnidad(precio, tam) {
   if (!tam) return {};
