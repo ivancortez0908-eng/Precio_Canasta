@@ -1,3 +1,14 @@
+# Bitácora — 14 de diciembre de 2026 (descargar los resultados en Excel)
+
+## Cambios
+- Botón «Descargar Excel» (en celular, «Excel») junto al orden de cada sección: catálogo (`#expcat`) y «En las tiendas ahora» (`#expvivo`). Descarga **todos** los resultados que pasan la búsqueda y los filtros (no solo los 60 visibles), en el mismo orden de la pantalla.
+- `exportar.js`: nuevas `tablaCatalogo` (precio por tienda, más barato en, diferencia entre tiendas en %, precio por unidad) y `tablaVivo` (tienda, precio, precio anterior, oferta, precio por unidad, si coincide con la búsqueda y enlace). Una tienda sin precio queda vacía, nunca en cero.
+- Todos los Excel, también el de Mi lista, traen **autofiltro** en el encabezado, el encabezado fijo al desplazarse y el ancho de cada columna según su contenido.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 54 pruebas (nueva: columnas, vacíos sin cero, formatos y autofiltro).
+- `node tests/interfaz.cjs`: descarga ambos Excel. Los abrí con `openpyxl`: autofiltro `A4:J5` y `A4:L6`, panel fijo en `A5`, moneda y porcentaje correctos.
+
 # Bitácora — 17 de noviembre de 2026 (aportes repetidos, issue #46)
 
 ## Problema

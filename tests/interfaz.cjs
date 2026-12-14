@@ -64,6 +64,10 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('#cats button[aria-pressed=true]').innerText(), 'Abarrotes');
     assert.equal(await page.locator('#tabla tbody tr').count(), 1);
     await page.locator('#cats').getByRole('button', { name: 'Todo' }).click();
+    // Descargar los resultados del catálogo en Excel (todos los que pasan la búsqueda y los filtros)
+    const [xcat] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar Excel de los resultados del catálogo' }).click()]);
+    assert.match(xcat.suggestedFilename(), /^resultados-catalogo-todo-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    if (process.env.CANASTA_CAPTURAS) fs.mkdirSync(process.env.CANASTA_CAPTURAS, { recursive: true }), fs.copyFileSync(await xcat.path(), path.join(process.env.CANASTA_CAPTURAS, 'resultados-catalogo.xlsx'));
     assert.match(await page.locator('#fecha').innerText(), /^Catálogo actualizado al 17 de octubre\.$/);
     if (process.env.CANASTA_CAPTURAS) { fs.mkdirSync(process.env.CANASTA_CAPTURAS, { recursive: true }); await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'inicio-escritorio.png') }); }
     // Guía de uso: botón arriba a la derecha; cada paso resalta su elemento y la guía no cambia las listas
@@ -109,6 +113,9 @@ const server = http.createServer((req, res) => {
     // Fotos: la de Walmart carga; la de Selectos no existe y queda el recuadro de su categoría. El catálogo también lleva foto.
     await page.waitForFunction(() => document.querySelectorAll('#tv .foto.sin').length === 1 && document.querySelector('#tv img.foto')?.naturalWidth > 0);
     assert.equal(await page.locator('#tv img.foto').getAttribute('referrerpolicy'), 'no-referrer');
+    const [xviv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar Excel de los resultados de las tiendas' }).click()]);
+    assert.match(xviv.suggestedFilename(), /^resultados-tiendas-leche-salud-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    if (process.env.CANASTA_CAPTURAS) fs.copyFileSync(await xviv.path(), path.join(process.env.CANASTA_CAPTURAS, 'resultados-tiendas.xlsx'));
     await page.locator('#tv .star').first().click();
     // La ☆ abre el cuadro para elegir o crear listas
     const cuadro = page.getByRole('dialog', { name: 'Guardar en una lista' });

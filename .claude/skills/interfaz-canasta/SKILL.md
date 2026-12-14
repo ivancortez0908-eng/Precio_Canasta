@@ -92,6 +92,7 @@ Siempre de arriba abajo: **controles → estado → tabla → resumen**.
 | etiqueta tienda + precio (celular) | `chip(tienda, precio, mejor, extra, url)` en `app.js` |
 | renglón compacto (celular) | `article.mitem > button.mcab[data-a=abrir][aria-expanded]` con `.mnom`, `.mcant`, `.mprecios > .chip` y, abierto, `.mdet` |
 | cantidad | `span.stp` con `button[data-a=menos]`, `input.qty`, `button[data-a=mas]` (1 a 99) |
+| descargar resultados | `button.expbtn` «Descargar Excel» (en celular «Excel», con `aria-label` completo) al final de los filtros de la `.subbarra`, con aspecto de etiqueta redonda; oculto si no hay resultados |
 | favorito | `button.star` con `aria-pressed` y ☆/★; abre `dialog#dlista` |
 | contador en pestaña | `span.badge` (verde, texto blanco) |
 | foto de producto | `foto(url, categoría)` en `app.js`: `img.foto` de 48 px (52 px en celular), fondo blanco, borde `--line`, `object-fit:contain`, `alt=""` (el nombre va al lado), `loading="lazy"`, `referrerpolicy="no-referrer"`. Sin foto o si falla: `span.foto.sin` del tono de su categoría. En tablas, dentro de `.pfila` a la izquierda del nombre; en celular, primera columna de `.mfila.confoto` / `.mcab.confoto` |

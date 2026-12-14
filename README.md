@@ -42,6 +42,9 @@ En la pestaña **Favoritos** eliges la lista que quieres ver y puedes crear otra
 - Se actualiza al abrir la pestaña o cambiar de lista si no se consultó hoy, con **Actualizar precios** o con **Consultar tiendas** en cada fila. Si la red falla se conservan los precios guardados con su fecha.
 - Las listas se guardan en el navegador (no en GitHub). La primera vez, la lista anterior pasa a «Mi lista».
 
+### Descargar los resultados
+En **Buscar**, cada sección (catálogo y «En las tiendas ahora») tiene **Descargar Excel**. Descarga todos los resultados de la búsqueda y los filtros, no solo los que se ven, con el precio en cada tienda, el más barato, el precio por unidad y las ofertas. El archivo trae autofiltro en el encabezado.
+
 ### Descargar la lista
 - **Descargar Excel:** genera un archivo `.xlsx` con cada producto, su cantidad, el precio en cada tienda, dónde conviene comprarlo, la fecha del precio y los totales por tienda (marcados como parciales si faltan productos).
 - **Descargar PDF:** abre la ventana de impresión del navegador con la misma tabla; elige **Guardar como PDF** como destino.
