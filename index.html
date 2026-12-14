@@ -92,6 +92,13 @@ td small.consulta{white-space:normal;font-size:.8rem}
 td small.promo{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:var(--btn);color:var(--ink);font-weight:600;white-space:normal}td small.promo.si{background:#f7b928;color:#000}td small.antes{text-decoration:line-through}.filafav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.retry{margin-top:6px;font-size:.8rem;padding:4px 10px}
 td small.product-source{font-size:.72rem;white-space:normal;max-width:220px;margin-left:auto}
 button:disabled{opacity:.6;cursor:default}
+/* selección de varios productos: casilla junto al nombre y barra fija abajo con «Agregar a una lista» */
+input.sel{width:18px;height:18px;margin:3px 0 0;flex:none;accent-color:var(--marca);cursor:pointer}
+.thsel{display:inline-flex;align-items:center;gap:8px}.thsel input.sel{margin:0}
+tr.elegida td{background:var(--best)}tr.elegida td.best{box-shadow:inset 0 0 0 2px var(--marca)}
+.macc{display:flex;align-items:center;gap:2px}.macc input.sel{width:22px;height:22px;margin:0 6px}
+.selbar{position:sticky;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding:10px 14px;background:var(--surf);border:2px solid var(--marca);border-radius:8px;box-shadow:var(--sh)}
+.selbar #selnum{margin-right:auto;font-weight:600}
 details{margin-top:4px;font-size:.85rem;color:var(--mute)}details summary{cursor:pointer;padding:3px 0}/* zona táctil ≥ 24 px */details p{margin:4px 0;white-space:normal}
 /* semáforo de la compra */
 .totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:12px}
@@ -199,6 +206,7 @@ a.chip{text-decoration:none}
   .tabs button[aria-selected=true]{border-top-color:var(--marca)}.tabs button:hover{background:none}/* en pantallas táctiles el :hover se queda pegado */
   .tabs button{position:relative}.tabs button .badge{position:absolute;top:5px;left:calc(50% + 6px);font-size:.7rem}
   body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+  .selbar{bottom:calc(68px + env(safe-area-inset-bottom))}.selbar button{min-height:44px}
   .subbarra>h2,.subbarra .titulo{min-width:100%}.subbarra .titulo h2{min-width:0}.infobtn{flex:none;width:44px;height:44px;border-width:10px}.subbarra select,.subbarra label.chk{min-height:44px}.subbarra select{max-width:100%}
   #fbuscar{flex-wrap:nowrap}#fbuscar input{min-width:0}.scanbtn{flex:none;width:44px;padding:0}
   /* zonas táctiles de 44 px en celular */
@@ -272,6 +280,11 @@ a.chip{text-decoration:none}
       <div class="mlista" id="mcat"></div>
       <button id="mas" hidden>Mostrar más</button>
     </section>
+    <div class="selbar" id="selbar" role="region" aria-label="Productos seleccionados" hidden>
+      <span id="selnum" aria-live="polite"></span>
+      <button type="button" id="selquitar">Quitar<span class="larga"> selección</span></button>
+      <button type="button" id="selagregar" class="pri">Agregar<span class="larga"> a una lista</span></button>
+    </div>
   </div>
   <div id="p2" role="tabpanel" aria-labelledby="tab2" hidden>
     <div class="controls listas">
@@ -349,9 +362,9 @@ a.chip{text-decoration:none}
 <section id="imprimir" aria-hidden="true"></section>
 
 <!-- ?v= obliga al navegador a descargar los archivos nuevos junto con esta página: súbelo al cambiar cualquiera de ellos -->
-<script src="config.js?v=2026-11-17"></script>
-<script src="comparador.js?v=2026-11-17"></script>
-<script src="exportar.js?v=2026-11-17"></script>
-<script src="app.js?v=2026-11-17"></script>
+<script src="config.js?v=2026-12-14-c"></script>
+<script src="comparador.js?v=2026-12-14-c"></script>
+<script src="exportar.js?v=2026-12-14-c"></script>
+<script src="app.js?v=2026-12-14-c"></script>
 </body>
 </html>

@@ -33,6 +33,8 @@ Para ampliar la cobertura, agrega términos a `scraper/canasta.json`. Revisa té
 ## Listas de favoritos
 Marca la ☆ en un producto del catálogo o de la búsqueda en vivo: se abre **Guardar en una lista**, donde marcas en qué listas va o creas una nueva y confirmas con **Guardar** (**Cancelar** cierra sin cambiar nada). Un producto puede estar en varias listas y cada una guarda su propia cantidad y sus elecciones.
 
+**Varios a la vez:** marca la casilla junto a cada producto (o la del encabezado para todos los que se ven) y usa **Agregar a una lista** en la barra de abajo. Puedes elegir varias listas o crear una nueva. Lo que ya estaba no se repite, y los precios de las demás tiendas se consultan uno por uno.
+
 En la pestaña **Favoritos** eliges la lista que quieres ver y puedes crear otra, renombrarla o eliminarla. Para cada producto la página lo busca en todas las tiendas (usa el Worker de la búsqueda en vivo) y arma el comparativo: precio por tienda, cantidad (1 a 99) y total de la compra en cada tienda.
 - Solo se asigna un producto automáticamente si coinciden marca, nombre/variante y presentación, y hay una sola opción en esa tienda. Si hay varias o ninguna segura, la celda ofrece **Elegir coincidencia**; con **Cambiar producto** eliges otra presentación o indicas que **no está en esta tienda** (ya no se vuelve a llenar sola).
 - Si guardaste el producto desde una búsqueda por código de barras (o el producto del catálogo tiene código), al actualizar se consulta primero por código: las tiendas con una **equivalencia aprobada** (por ejemplo Superea o Selectos, que no publican códigos) se llenan aunque su nombre sea distinto.

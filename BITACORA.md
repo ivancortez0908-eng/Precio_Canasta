@@ -1,3 +1,14 @@
+# Bitácora — 14 de diciembre de 2026 (seleccionar varios y agregarlos a una lista)
+
+## Cambios
+- Cada producto del catálogo y de «En las tiendas ahora» tiene una casilla junto al nombre (en celular, junto a la ☆). En computadora, la casilla del encabezado selecciona o quita todos los que se ven. Las filas elegidas se marcan en verde.
+- Con algo elegido aparece abajo la barra `#selbar` con «N producto(s) seleccionado(s) · Quitar selección · Agregar a una lista». Esta abre el mismo cuadro «Guardar en una lista» en modo varios: las casillas empiezan vacías y solo agregan. Se puede crear una lista nueva ahí mismo, y lo que ya estaba en una lista no se repite ni se quita.
+- Los productos agregados se consultan después **uno a la vez** (`actualizarItems`), no todos de golpe, para no cargar las tiendas.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 53 pruebas.
+- `node tests/interfaz.cjs`: nuevo paso que busca en las tiendas, selecciona todos con el encabezado, quita y vuelve a poner uno, crea la lista «Semanal» desde el cuadro y comprueba que guardó los 2 productos y que la barra se oculta. Capturas de escritorio y celular revisadas.
+
 # Bitácora — 17 de noviembre de 2026 (aportes repetidos, issue #46)
 
 ## Problema

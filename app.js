@@ -308,13 +308,15 @@ function render() {
   $("count").textContent = (r.length ? `${r.length} producto(s)` : "") + faltan;
   // Si ya se buscó en las tiendas y el catálogo no tiene nada, la sección vacía no se muestra
   $("seccat").hidden = !r.length && !$("secvivo").hidden;
-  let h = `<thead><tr><th>Producto</th>${S.map(s => `<th>${esc(s)}</th>`).join("")}<th>Por unidad</th><th>Fav.</th></tr></thead><tbody>`;
+  const vis = r.slice(0, limite);
+  visiblesSel.tabla = vis.map(x => ({ tipo: "item", x }));
+  let h = `<thead><tr><th><span class="thsel">${vis.length ? casillaTodos("tabla", vis.map(x => claveSel("item", x))) : ""}Producto</span></th>${S.map(s => `<th>${esc(s)}</th>`).join("")}<th>Por unidad</th><th>Fav.</th></tr></thead><tbody>`;
   const vacio = CAT ? `No hay productos de «${NOMBRES_CATEGORIA[CAT]}»${q ? " con esa búsqueda" : ""} en el catálogo guardado. Toca «Todo» para ver las demás categorías.`
     : `No hay resultados en el catálogo guardado.${q.length > 1 ? " Usa «Buscar en las tiendas» para consultarlo en el momento." : ""}`;
   if (!r.length) h += `<tr><td colspan="${S.length + 3}">${vacio}</td></tr>`;
   for (const it of r.slice(0, limite)) {
     const min = Math.min(...it.t.map(x => x[1]));
-    h += `<tr><td><div class="pfila">${catConFotos ? foto(it.img, it.c) : ""}<div>${esc(it.n)}<small>${it.m ? `<span class="marca">${esc(it.m)}</span>` : "Marca no indicada"}${tam(it) ? " · " + tam(it) : ""}${etqCat(it.c)}${it.k ? `<span class="tag">${TAG[it.k]}</span>` : ""}</small>${desc(it)}</div></div></td>` +
+    h += `<tr${SEL.has(claveSel("item", it)) ? ` class="elegida"` : ""}><td><div class="pfila">${casillaSel("item", it, it.n)}${catConFotos ? foto(it.img, it.c) : ""}<div>${esc(it.n)}<small>${it.m ? `<span class="marca">${esc(it.m)}</span>` : "Marca no indicada"}${tam(it) ? " · " + tam(it) : ""}${etqCat(it.c)}${it.k ? `<span class="tag">${TAG[it.k]}</span>` : ""}</small>${desc(it)}</div></div></td>` +
       S.map((_, si) => {
         const e = it.t.find(x => x[0] === si);
         if (!e) return `<td class="na">—</td>`;
@@ -329,7 +331,7 @@ function render() {
   $("mcat").innerHTML = !r.length ? `<p class="msg">${vacio}</p>` : r.slice(0, limite).map(it => {
     const min = Math.min(...it.t.map(x => x[1]));
     return `<article class="mitem"><div class="mfila${catConFotos ? " confoto" : ""}">${catConFotos ? foto(it.img, it.c) : ""}<span class="mnom">${esc(it.n)}<small>${it.m ? `<span class="marca">${esc(it.m)}</span>` : "Marca no indicada"}${tam(it) ? " · " + tam(it) : ""}${etqCat(it.c)}</small></span>` +
-      estrella(`data-i="${it.i}"`, !!favoritoItem(it)) +
+      `<span class="macc">${casillaSel("item", it, it.n)}${estrella(`data-i="${it.i}"`, !!favoritoItem(it))}</span>` +
       `<span class="mprecios">${[...it.t].sort((a, b) => a[1] - b[1]).map(e => chip(S[e[0]], e[1], e[1] === min && it.t.length > 1, "", e[2])).join("")}</span>` +
       (it.pu > 0 ? `<small class="mpu">${fpu(it.pu)} por ${it.pl}</small>` : "") + "</div></article>";
   }).join("");
@@ -361,9 +363,10 @@ function pintarVivo() {
   r.sort((a, b) => rango(b) - rango(a) || (o === "pu" ? puDe(a) - puDe(b) : a.precio - b.precio));
   const etq = x => x.porCodigo ? `<span class="tag">${TAG.ean}</span>` : x.porEquivalencia ? `<span class="tag">${TAG.manual}</span>` : codigoRV && x.coincide ? `<span class="tag">${TAG.nombre}</span>` : "";
   const min = r.length ? Math.min(...r.map(x => x.precio)) : 0, conFotos = RV.some(x => fotoOk(x.img));
+  visiblesSel.tv = r.map(x => ({ tipo: "vivo", x }));
   $("tv").innerHTML = r.length
-    ? `<thead><tr><th>Producto</th><th>Tienda</th><th>Precio</th><th>Por unidad</th><th>Fav.</th></tr></thead><tbody>` + r.map(x => `<tr>
-        <td><div class="pfila">${conFotos ? foto(x.img, x.c) : ""}<div>${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></div></div></td>
+    ? `<thead><tr><th><span class="thsel">${casillaTodos("tv", r.map(x => claveSel("vivo", x)))}Producto</span></th><th>Tienda</th><th>Precio</th><th>Por unidad</th><th>Fav.</th></tr></thead><tbody>` + r.map(x => `<tr${SEL.has(claveSel("vivo", x)) ? ` class="elegida"` : ""}>
+        <td><div class="pfila">${casillaSel("vivo", x, x.nombre)}${conFotos ? foto(x.img, x.c) : ""}<div>${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></div></div></td>
         <td><span class="store">${esc(x.tienda)}</span></td>
         <td class="${x.precio === min && r.length > 1 ? "best" : ""}">${(x.precio === min && r.length > 1 ? barato : h => h)(`<a href="${esc(x.url)}" target="_blank" rel="noopener">${fmt(x.precio)}</a>`)}${notaOferta({ p: x.precio, ...oferta(x) })}</td>
         <td>${x.pu > 0 ? `${fpu(x.pu)}<small>por ${x.pl}</small>` : "—"}</td>
@@ -371,7 +374,7 @@ function pintarVivo() {
     : visibles.length ? `<tbody><tr><td>${sinCat()}</td></tr></tbody>` : "";
   // Celular: un renglón por resultado con su tienda, precio, oferta y ☆
   $("mvivo").innerHTML = r.map(x => `<article class="mitem"><div class="mfila${conFotos ? " confoto" : ""}">${conFotos ? foto(x.img, x.c) : ""}<span class="mnom">${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></span>` +
-    estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x)) +
+    `<span class="macc">${casillaSel("vivo", x, x.nombre)}${estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x))}</span>` +
     `<span class="mprecios">${chip(x.tienda, x.precio, x.precio === min && r.length > 1, leerPromo(x.promo) ? "<i>oferta</i>" : "", x.url)}</span>` +
     `<span class="mpu">${x.pu > 0 ? `<small>${fpu(x.pu)} por ${x.pl}</small>` : ""}${notaOferta({ p: x.precio, ...oferta(x) })}</span></div></article>`).join("") + (!r.length && visibles.length ? `<p class="msg">${sinCat()}</p>` : "");
 }
@@ -415,6 +418,35 @@ async function vivo(q) {
   } catch (e) { if (e.name !== "AbortError") { const t = "No se pudo consultar: " + e.message + ". Puedes reintentar."; estadoVivo(t, t); } }
 }
 
+// ---------- Selección de varios productos (catálogo y resultados de las tiendas) ----------
+// La casilla de cada producto lo agrega a la selección; la barra #selbar ofrece «Agregar a una lista» (crear una o elegir varias).
+const SEL = new Map();   // clave → { tipo: "item" | "vivo", x }
+const claveSel = (tipo, x) => (tipo === "item" ? "i:" + x.i : "v:" + x.id);
+const casillaSel = (tipo, x, nombre) => { const k = claveSel(tipo, x);
+  return `<input type="checkbox" class="sel" data-sel="${esc(k)}"${SEL.has(k) ? " checked" : ""} aria-label="Seleccionar ${esc(nombre)}">`; };
+// Casilla del encabezado: selecciona o quita todos los que se ven en esa tabla
+const casillaTodos = (tabla, claves) => { const n = claves.filter(k => SEL.has(k)).length;
+  return `<input type="checkbox" class="sel todos" data-tabla="${tabla}"${n && n === claves.length ? " checked" : ""} aria-label="Seleccionar todos los que se ven">`; };
+const visiblesSel = { tabla: [], tv: [] };   // [{ tipo, x }] de lo que se ve en cada tabla
+function pintarSel() {
+  const n = SEL.size;
+  $("selbar").hidden = !n;
+  $("selnum").textContent = `${n} producto(s) seleccionado(s)`;
+}
+function cambiarSel(e) {
+  const c = e.target;
+  if (!c?.matches?.("input.sel")) return false;
+  if (c.classList.contains("todos")) {
+    for (const o of visiblesSel[c.dataset.tabla] || []) { const k = claveSel(o.tipo, o.x); if (c.checked) SEL.set(k, o); else SEL.delete(k); }
+  } else {
+    const k = c.dataset.sel, [tipo] = k.split(":");
+    const x = tipo === "i" ? D?.items[+k.slice(2)] : RV.find(r => r.id === k.slice(2));
+    if (c.checked && x) SEL.set(k, { tipo: tipo === "i" ? "item" : "vivo", x }); else SEL.delete(k);
+  }
+  render(); pintarVivo(); pintarSel();
+  return true;
+}
+
 // ---------- Cuadro «Guardar en una lista» (se abre con la ☆) ----------
 // Las casillas y las listas nuevas quedan pendientes: «Guardar» las aplica; «Cancelar» o Esc cierran sin cambiar nada.
 const buscarEn = (lista, o) => o.tipo === "item" ? favoritoItem(o.x, lista.items) : favoritoVivo(o.x, lista.items);
@@ -422,6 +454,13 @@ const nuevoDe = o => o.tipo === "item" ? favDeItem(o.x) : favDeVivo(o.x);
 let elegidas = new Map(), nuevas = [];   // id de lista → marcada; listas por crear { id, nombre, on }
 function pintarDialogo() {
   const o = porGuardar; if (!o) return;
+  // Varios seleccionados: las casillas empiezan vacías y solo agregan (lo que ya está en una lista no se repite ni se quita)
+  if (o.tipo === "varios") {
+    $("dlprod").textContent = `${o.xs.length} producto(s) seleccionado(s). Marca las listas donde agregarlos o crea una nueva; los que ya estén en una lista no se repiten.`;
+    $("dlopts").innerHTML = LISTAS.map(l => `<label><input type="checkbox" data-l="${esc(l.id)}"${elegidas.get(l.id) ? " checked" : ""}><span>${esc(l.nombre)} <small>(${l.items.length}${o.xs.some(x => buscarEn(l, x)) ? `, ya tiene ${o.xs.filter(x => buscarEn(l, x)).length} de estos` : ""})</small></span></label>`).join("") +
+      nuevas.map(n => `<label><input type="checkbox" data-l="${esc(n.id)}"${n.on ? " checked" : ""}><span>${esc(n.nombre)} <small>(nueva)</small></span></label>`).join("");
+    return;
+  }
   $("dlprod").textContent = o.tipo === "item" ? o.x.n : `${o.x.nombre} · ${o.x.tienda}`;
   const casilla = (id, nombre, n, on) => `<label><input type="checkbox" data-l="${esc(id)}"${on ? " checked" : ""}><span>${esc(nombre)} <small>(${n})</small></span></label>`;
   $("dlopts").innerHTML = LISTAS.map(l => casilla(l.id, l.nombre, l.items.length, elegidas.has(l.id) ? elegidas.get(l.id) : !!buscarEn(l, o))).join("") +
@@ -445,8 +484,22 @@ $("dlnueva").onsubmit = e => {
   nuevas.push({ id: "n" + nuevas.length, nombre: nombre.slice(0, 40), on: true });
   pintarDialogo();
 };
+// Agrega varios productos a una lista sin repetir; los precios de las demás tiendas se consultan después, uno a la vez
+function agregarVarios(xs, lista) {
+  const nuevos = [];
+  for (const o of xs) if (!buscarEn(lista, o)) { const f = { ...JSON.parse(JSON.stringify(nuevoDe(o))), cant: 1 }; lista.items.push(f); nuevos.push(f); }
+  return nuevos;
+}
 $("dlguardar").onclick = () => {
   const o = porGuardar; if (!o) return;
+  if (o.tipo === "varios") {
+    const destino = [...LISTAS.filter(l => elegidas.get(l.id)), ...nuevas.filter(n => n.on).map(n => crearLista(n.nombre))];
+    if (!destino.length) { $("dlprod").textContent = "Marca una lista o crea una nueva para agregar los productos."; return; }
+    const nuevos = destino.flatMap(l => agregarVarios(o.xs, l));
+    guardar(); SEL.clear(); pintarSel(); cerrarListas(); pintarFav(); render(); pintarVivo();
+    actualizarItems(nuevos);
+    return;
+  }
   for (const l of [...LISTAS]) {
     const ya = buscarEn(l, o);
     if (elegidas.has(l.id) && !!ya !== elegidas.get(l.id)) alternar(ya || nuevoDe(o), l);
@@ -640,6 +693,9 @@ $("tabla").onclick = e => {
   if (b) abrirListas({ tipo: "item", x: D.items[+b.dataset.i] });
 };
 $("mcat").onclick = e => $("tabla").onclick(e);
+for (const id of ["tabla", "mcat", "tv", "mvivo"]) $(id).onchange = cambiarSel;
+$("selagregar").onclick = () => { if (SEL.size) abrirListas({ tipo: "varios", xs: [...SEL.values()] }); };
+$("selquitar").onclick = () => { SEL.clear(); pintarSel(); render(); pintarVivo(); };
 // ---------- Código de barras: escanear con la cámara (BarcodeDetector, sin librerías) o escribirlo ----------
 let scanStream = null, scanTimer = null;
 function pararEscaner() {
