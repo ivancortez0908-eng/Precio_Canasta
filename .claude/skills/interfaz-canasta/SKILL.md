@@ -87,7 +87,7 @@ Siempre de arriba abajo: **controles → estado → tabla → resumen**.
 |---|---|
 | tarjeta con controles | `div.controls` (o `form.controls` si hay búsqueda con Enter) |
 | tarjeta con título | `section.cart` + `h2` |
-| tabla | `div.wrap > table`: encabezado y primera columna fijos, desplazamiento horizontal dentro del recuadro |
+| tabla | `div.wrap > table`: encabezado y primera columna fijos, desplazamiento horizontal dentro del recuadro. Compacta (no se estira, números centrados). Encabezados con `enc(tabla, col, texto, tipo)` en `app.js`: clic ordena (`tipo` «n» o «t»; vacíos al final) y el borde `.asa` ajusta el ancho (doble clic = automático); filas con `ordenarTabla` antes de cortar la página y `aplicarAnchos(tabla)` después de pintar |
 | botón principal (uno por barra) / normal / que borra / pequeño de fila | `button.pri` / `button` / `button.rm` / `button.retry` |
 | texto solo para lectores de pantalla | `span.vh` |
 | etiqueta tienda + precio (celular) | `chip(tienda, precio, mejor, extra, url)` en `app.js` |

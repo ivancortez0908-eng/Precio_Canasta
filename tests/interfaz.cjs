@@ -19,6 +19,7 @@ const respuestaCodigo = { generado: '2026-10-17T12:00:00Z', ean: '07441029556735
 const server = http.createServer((req, res) => {
   req.url = req.url.split('?')[0];   // los scripts llevan ?v= de versión
   const archivos = { '/': 'index.html', '/app.js': 'app.js', '/comparador.js': 'comparador.js', '/exportar.js': 'exportar.js' };
+  if (req.url === '/data/historial.json') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ actualizado: '2026-10-17', fechas: ['2026-10-02', '2026-10-09', '2026-10-17'], tiendas: ['Super Selectos', 'Walmart'], p: { '1|a1': [0, 0.95, 2, 0.89], '0|a2': [0, 0.85] } })); return; }
   if (req.url === '/scraper/descartadas.json') { res.setHeader('Content-Type', 'application/json'); res.end('[]'); return; }
   if (req.url === '/scraper/equivalencias.json') { res.setHeader('Content-Type', 'application/json'); res.end('[]'); return; }
   if (req.url === '/config.js') { res.setHeader('Content-Type', 'text/javascript'); res.end('window.API_VIVO="https://worker.test";'); return; }
@@ -64,6 +65,14 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('#cats button[aria-pressed=true]').innerText(), 'Abarrotes');
     assert.equal(await page.locator('#tabla tbody tr').count(), 1);
     await page.locator('#cats').getByRole('button', { name: 'Todo' }).click();
+    // Precio en el tiempo: se descarga al abrirlo; una línea por tienda con su cambio
+    await page.locator('#tabla details.hist summary').first().click();
+    await page.locator('#tabla details.hist .hfila').first().waitFor();
+    const historial = await page.locator('#tabla details.hist').first().innerText();
+    assert.match(historial, /Walmart:\s*\$0\.95 \(02\/10\) → \$0\.89 \(17\/10\) · bajó 6\.3 %/);
+    assert.match(historial, /Super Selectos:\s*\$0.85 sin cambios desde el 02\/10/);
+    assert.equal(await page.locator('#tabla details.hist svg.linea').count(), 1);
+    await page.locator('#tabla details.hist summary').first().click();
     assert.match(await page.locator('#fecha').innerText(), /^Catálogo actualizado al 17 de octubre\.$/);
     if (process.env.CANASTA_CAPTURAS) { fs.mkdirSync(process.env.CANASTA_CAPTURAS, { recursive: true }); await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'inicio-escritorio.png') }); }
     // Guía de uso: botón arriba a la derecha; cada paso resalta su elemento y la guía no cambia las listas
@@ -154,6 +163,25 @@ const server = http.createServer((req, res) => {
     const ancho = await page.locator('#tfav').locator('xpath=..').evaluate(w => w.getBoundingClientRect().width);
     assert.ok(ancho >= 1440 - 32 - 20, `la tabla mide ${ancho}px`);
     if (process.env.CANASTA_CAPTURAS) await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'favoritos-escritorio.png'), fullPage: true });
+    // Encabezados: 1.er clic ordena de mayor a menor (▼), 2.º al revés (▲); queda guardado en el navegador
+    const thSel = page.locator('#tfav th', { hasText: 'Super Selectos' });
+    await thSel.getByRole('button').click();
+    assert.equal(await thSel.getAttribute('aria-sort'), 'descending');
+    assert.match(await thSel.innerText(), /▼/);
+    await page.locator('#tfav th', { hasText: 'Super Selectos' }).getByRole('button').click();
+    assert.equal(await page.locator('#tfav th', { hasText: 'Super Selectos' }).getAttribute('aria-sort'), 'ascending');
+    assert.deepEqual(await page.evaluate(() => { const t = JSON.parse(localStorage.getItem('canasta-sv-tablas-v1')).tfav; return [t.col, t.inv]; }), ['s:Super Selectos', true]);
+    // Ancho: arrastrar el borde del encabezado lo cambia y se guarda; doble clic vuelve a automático
+    const thW = page.locator('#tfav th', { hasText: 'Walmart' }), asa = thW.locator('.asa');
+    const w0 = (await thW.boundingBox()).width, ba = await asa.boundingBox();
+    await page.mouse.move(ba.x + ba.width / 2, ba.y + ba.height / 2); await page.mouse.down();
+    await page.mouse.move(ba.x + ba.width / 2 + 80, ba.y + ba.height / 2, { steps: 4 }); await page.mouse.up();
+    const w1 = (await thW.boundingBox()).width;
+    assert.ok(w1 > w0 + 60, `el ancho pasó de ${w0} a ${w1}`);
+    assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-tablas-v1')).tfav.anchos['s:Walmart'] > 0));
+    await asa.dblclick();
+    assert.ok(Math.abs((await thW.boundingBox()).width - w0) < 2);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-tablas-v1')).tfav.anchos['s:Walmart']), undefined);
     // Descargas: Excel como archivo .xlsx y PDF con la impresión del navegador
     // Menú «⋯»: acciones de la lista agrupadas, las que borran al final; teclado, Esc y tocar fuera lo cierran
     const menu = page.getByRole('button', { name: 'Más opciones de la lista' });

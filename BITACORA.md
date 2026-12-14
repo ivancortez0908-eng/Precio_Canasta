@@ -1,3 +1,25 @@
+# Bitácora — 14 de diciembre de 2026 (tablas ordenables)
+
+## Cambios
+- Las tablas de computadora (catálogo `#tabla`, tiendas `#tv` y Mi lista `#tfav`) se ordenan con clic en el encabezado: 1.er clic, números de mayor a menor y textos de la A a la Z; 2.º clic, al revés. Flecha ▼/▲ en la columna activa (`aria-sort`); los vacíos («—», «Sin coincidencia») siempre al final. En el catálogo se ordena todo el resultado antes de mostrar los primeros 60. Elegir un orden en la lista (`#ord`, `#ordv`) quita el orden por encabezado.
+- El ancho de cada columna se ajusta arrastrando el borde derecho de su encabezado; doble clic lo devuelve a automático. Orden y anchos se guardan en `canasta-sv-tablas-v1` (por nombre de columna, así sirven aunque cambien las tiendas).
+- Tablas compactas: ya no se estiran a todo el ancho, menos espacio entre columnas y números centrados con su encabezado.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 54 pruebas (nueva: orden con vacíos al final e inverso).
+- `node tests/interfaz.cjs`: nuevo paso que ordena por una tienda (▼ y ▲), arrastra un borde, revisa que se guarde y que el doble clic lo devuelva a automático. Capturas de escritorio y PDF revisadas.
+
+# Bitácora — 14 de diciembre de 2026 (precio en el tiempo)
+
+## Cambios
+- Nuevo `scraper/historial.mjs` (paso 3 de «Actualizar precios»): **no consulta ninguna tienda**. Lee `data/productos.json` y `data/productos-1.json` recién generados y agrega a `data/historial.json` el precio de cada producto por tienda solo cuando cambió. Formato: `fechas`, `tiendas` y `p` = `{"<n.º de tienda>|<id>": [fecha, precio, …]}`.
+- `node scraper/historial.mjs --git` reconstruye el historial desde las versiones de `data/` guardadas en git. Así se armó el archivo inicial: 18 fechas desde el 17 de octubre, 17 398 productos por tienda y 2 818 con cambios de precio. Pesa 563 KB (150 KB comprimido).
+- Catálogo y Mi lista: el desplegable «Precio en el tiempo», debajo del nombre, muestra una línea por tienda con una gráfica pequeña en escalones y el cambio («$2.75 (17/10) → $2.60 (11/12) · bajó 5.5 %»). El archivo se descarga solo la primera vez que se abre. Lo abierto sigue abierto aunque la tabla se vuelva a pintar.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 54 pruebas (nueva: solo se guardan los cambios, el mismo día se corrige, una fecha anterior no reescribe, y la clave de la página es igual a la del scraper).
+- `node tests/interfaz.cjs`: abre «Precio en el tiempo» en el catálogo y revisa el texto de cada tienda y la gráfica.
+
 # Bitácora — 14 de diciembre de 2026 (seleccionar varios y agrupar variantes)
 
 ## Cambios
