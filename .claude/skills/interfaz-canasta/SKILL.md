@@ -41,7 +41,7 @@ Usa siempre las variables de `:root`; nunca colores sueltos (salvo el amarillo d
 ```
 header.top (fija, 56 px; 52 px en celular)
  ├─ h1.brand  logo (canasta en SVG) + «Canasta SV» (único h1)
- ├─ nav.tabs  [ícono] Buscar | [ícono] Mi lista [.badge n]   ← centradas; en celular, barra fija abajo
+ ├─ nav.tabs  [ícono] Buscar | [ícono] Mi lista [.badge n] | [ícono] Grupos [.badge n]   ← centradas; en celular, barra fija abajo
  └─ .sp > button#guiabtn.guiabtn  «Cómo funciona» (en celular «Guía»), arriba a la derecha
 main (todo el ancho, 16 px de margen lateral)
  ├─ p.msg.intro   una línea que explica el sitio
@@ -51,8 +51,9 @@ main (todo el ancho, 16 px de margen lateral)
  │    → section#secvivo, tras buscar en las tiendas: .subbarra (.titulo: h2 «En las tiendas ahora» + button#infov.infobtn «!» · #ordv) → #estvb (solo buscando, error o sin resultados)
  │         → #infopanel plegable (#estv con tiendas, resultados y hora · #ocultos con «Mostrar todos» · aviso) → .wrap>table#tv / #mvivo
  │    → section#seccat: .subbarra (h2#cattit · .filtros: casilla #comp «2 o más tiendas» / «2+ tiendas» en celular · #ord, por defecto «Mayor diferencia») → #count → .wrap>table#tabla / #mcat → «Mostrar más»
- └─ #p2 Mi lista:  .controls.listas (#lsel · «Actualizar precios» .pri · .menu «⋯») → #favmsg → #favresumen → #favest → .wrap.solo-escritorio>table#tfav
+ ├─ #p2 Mi lista:  .controls.listas (#lsel · «Actualizar precios» .pri · .menu «⋯») → #favmsg → #favresumen → #favest → .wrap.solo-escritorio>table#tfav
                     → #mfav (lista compacta, solo celular) → section.cart#favres
+ └─ #p3 Grupos: .controls.listas (#gsel · .menu «⋯» Renombrar | Eliminar) → #gmsg → section.cart#gres (lo más barato) → .wrap.solo-escritorio>table#tgrupo → #mgrupo
 section#ayuda.ayuda   pregunta de aportes, al pie, solo cuando aplica
 footer#foot           fecha y origen de los datos
 dialog#dlista         «Guardar en una lista»
@@ -62,7 +63,7 @@ section#imprimir      hoja para PDF; solo visible al imprimir
 ```
 
 - Un solo buscador: al escribir filtra el catálogo; Enter o «Buscar en las tiendas» consulta cada tienda (`vivo`). No vuelvas a separar Catálogo y En vivo en pestañas.
-- Pestañas: ícono SVG en línea (`stroke: currentColor`, `aria-hidden`) + una o dos palabras; nada de emojis. Una pestaña nueva va **al final** de `nav.tabs`, con su panel `#pN` y `hidden`. Actualiza `pestana()`, las flechas del teclado (`onkeydown` de `.tabs`) y deja `role="tab"`/`aria-selected`.
+- Pestañas: ícono SVG en línea (`stroke: currentColor`, `aria-hidden`) + una o dos palabras; nada de emojis. Hay tres pestañas (Buscar, Mi lista, Grupos), el máximo. Una pestaña nueva iría **al final** de `nav.tabs`, con su panel `#pN` y `hidden`. Actualiza `pestana()`, las flechas del teclado (`onkeydown` de `.tabs`) y deja `role="tab"`/`aria-selected`.
 - No agregues menús desplegables a la barra superior: tres pestañas como máximo; lo demás va dentro del panel.
 - Títulos de sección dentro de un panel: `.subbarra` con `h2` (1rem, seminegrita: nunca más grande que «Canasta SV») a la izquierda y sus filtros a la derecha, compactos: `label.chk` y `select` como etiquetas redondas con borde, de ancho automático (en celular, en una fila bajo el título, 44 px de alto y 16 px de letra). Opciones de orden en dos o tres palabras.
 - La página principal lleva poco texto: sin sugerencias ni tarjetas extra; lo que hay que explicar va en la guía de uso. Si se buscó en las tiendas y el catálogo no tiene resultados, la sección del catálogo se oculta.
@@ -86,12 +87,13 @@ Siempre de arriba abajo: **controles → estado → tabla → resumen**.
 |---|---|
 | tarjeta con controles | `div.controls` (o `form.controls` si hay búsqueda con Enter) |
 | tarjeta con título | `section.cart` + `h2` |
-| tabla | `div.wrap > table`: encabezado y primera columna fijos, desplazamiento horizontal dentro del recuadro |
+| tabla | `div.wrap > table`: encabezado y primera columna fijos, desplazamiento horizontal dentro del recuadro. Compacta (no se estira, números centrados). Encabezados con `enc(tabla, col, texto, tipo)` en `app.js`: clic ordena (`tipo` «n» o «t»; vacíos al final) y el borde `.asa` ajusta el ancho (doble clic = automático); filas con `ordenarTabla` antes de cortar la página y `aplicarAnchos(tabla)` después de pintar |
 | botón principal (uno por barra) / normal / que borra / pequeño de fila | `button.pri` / `button` / `button.rm` / `button.retry` |
 | texto solo para lectores de pantalla | `span.vh` |
 | etiqueta tienda + precio (celular) | `chip(tienda, precio, mejor, extra, url)` en `app.js` |
 | renglón compacto (celular) | `article.mitem > button.mcab[data-a=abrir][aria-expanded]` con `.mnom`, `.mcant`, `.mprecios > .chip` y, abierto, `.mdet` |
 | cantidad | `span.stp` con `button[data-a=menos]`, `input.qty`, `button[data-a=mas]` (1 a 99) |
+| seleccionar varios | `input.sel` con `casillaSel()` junto al nombre (en celular, dentro de `.macc` con la ☆); `casillaTodos()` en el encabezado selecciona lo visible; fila `tr.elegida`. Barra `div#selbar.selbar` fija abajo (en celular, sobre las pestañas): «N seleccionado(s) · Quitar selección · Agregar a una lista · Agrupar variantes (`.pri`)»; la lista abre `dialog#dlista` en modo varios (solo agrega) y agrupar abre `dialog#dgrupo` (radios de grupos + «Grupo nuevo» con nombre sugerido) |
 | descargar resultados | `button.expbtn` «Descargar Excel» (en celular «Excel», con `aria-label` completo) al final de los filtros de la `.subbarra`, con aspecto de etiqueta redonda; oculto si no hay resultados |
 | favorito | `button.star` con `aria-pressed` y ☆/★; abre `dialog#dlista` |
 | contador en pestaña | `span.badge` (verde, texto blanco) |

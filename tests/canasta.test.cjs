@@ -768,6 +768,31 @@ test('aportes: mismo ID en las tiendas VTEX, lo descartado y lo ya enviado no se
   ui = interfaz({ guardados: [pan] }); await terminar();
   assert.equal(ui.run('aportesPendientes().length'), 1);
 });
+test('tablas: ordenar por encabezado deja los vacíos al final y el 2.º clic invierte el orden', () => {
+  const ui = interfaz();
+  const filas = '[{ n: "b", p: 2 }, { n: "A", p: null }, { n: "c", p: 5 }, { n: "á", p: 1 }]';
+  ui.run('TABLAS.prueba = { col: "p", anchos: {} }');
+  assert.deepEqual(JSON.parse(ui.run(`JSON.stringify(ordenarTabla("prueba", ${filas}, (r, c) => r[c]).map(r => r.n))`)), ['c', 'b', 'á', 'A']);   // números: mayor a menor
+  ui.run('TABLAS.prueba.inv = true');
+  assert.deepEqual(JSON.parse(ui.run(`JSON.stringify(ordenarTabla("prueba", ${filas}, (r, c) => r[c]).map(r => r.n))`)), ['á', 'b', 'c', 'A']);   // al revés, vacío al final
+  ui.run('TABLAS.prueba = { col: "n", anchos: {} }');
+  assert.deepEqual(JSON.parse(ui.run(`JSON.stringify(ordenarTabla("prueba", ${filas}, (r, c) => r[c]).map(r => r.n))`)), ['A', 'á', 'b', 'c']);   // textos: A-Z
+});
+test('historial: solo guarda los precios que cambiaron, sin consultar tiendas, y la página usa la misma clave', async () => {
+  const { agregar, preciosDe, claveHist } = await import(pathToFileURL(path.join(__dirname, '..', 'scraper', 'historial.mjs')).href);
+  const h = { actualizado: '', fechas: [], tiendas: [], p: {} };
+  const cat = (fecha, p1, p2) => ({ actualizado: fecha, supers: ['Walmart', 'Super Selectos'], items: [{ n: 'Leche', t: [[0, p1, '/leche/p', 1, 'Leche', '', '', '123'], [1, p2, '/products?keyword=leche&productId=77', 1, 'Leche', '', '', '']] }] });
+  for (const [f, a, b] of [['2026-11-02', 2, 1.75], ['2026-11-05', 2, 1.75], ['2026-11-09', 1.9, 1.75], ['2026-11-09', 1.85, 1.75]])
+    agregar(h, f, preciosDe(h, cat(f, a, b)));
+  assert.deepEqual(h.fechas, ['2026-11-02', '2026-11-05', '2026-11-09']);
+  assert.deepEqual(h.p['0|123'], [0, 2, 2, 1.85]);   // sin cambio el 05/11; el mismo día se corrige
+  assert.deepEqual(h.p['1|id:77'], [0, 1.75]);
+  agregar(h, '2026-11-05', preciosDe(h, cat('2026-11-05', 9, 9)));   // una fecha anterior no reescribe nada
+  assert.deepEqual(h.p['0|123'], [0, 2, 2, 1.85]);
+  const ui = interfaz();
+  for (const args of [[0, '123', '/x/p'], [1, '', 'https://www.superselectos.com/products?keyword=pan&productId=89275'], [2, '', 'https://superea.sv/productos/Leche/?a=1']])
+    assert.equal(ui.run(`claveHist(${args.map(a => JSON.stringify(a)).join(', ')})`), claveHist(...args));
+});
 test('exportar resultados: catálogo y tiendas con precios como números, vacíos sin cero y autofiltro en el encabezado', () => {
   const items = [{ n: 'Arroz 1 lb', m: 'Precisa', pu: .85, pl: 'lb', t: [[0, .89], [1, .85]] }, { n: 'Frijol 1 lb', m: '', pu: null, t: [[1, 1.1]] }];
   const t = tablaCatalogo(items, ['Walmart', 'Super Selectos'], () => '1 lb', () => 'Abarrotes');

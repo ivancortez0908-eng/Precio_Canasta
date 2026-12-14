@@ -1,3 +1,39 @@
+# Bitácora — 14 de diciembre de 2026 (tablas ordenables)
+
+## Cambios
+- Las tablas de computadora (catálogo `#tabla`, tiendas `#tv` y Mi lista `#tfav`) se ordenan con clic en el encabezado: 1.er clic, números de mayor a menor y textos de la A a la Z; 2.º clic, al revés. Flecha ▼/▲ en la columna activa (`aria-sort`); los vacíos («—», «Sin coincidencia») siempre al final. En el catálogo se ordena todo el resultado antes de mostrar los primeros 60. Elegir un orden en la lista (`#ord`, `#ordv`) quita el orden por encabezado.
+- El ancho de cada columna se ajusta arrastrando el borde derecho de su encabezado; doble clic lo devuelve a automático. Orden y anchos se guardan en `canasta-sv-tablas-v1` (por nombre de columna, así sirven aunque cambien las tiendas).
+- Tablas compactas: ya no se estiran a todo el ancho, menos espacio entre columnas y números centrados con su encabezado.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 54 pruebas (nueva: orden con vacíos al final e inverso).
+- `node tests/interfaz.cjs`: nuevo paso que ordena por una tienda (▼ y ▲), arrastra un borde, revisa que se guarde y que el doble clic lo devuelva a automático. Capturas de escritorio y PDF revisadas.
+
+# Bitácora — 14 de diciembre de 2026 (precio en el tiempo)
+
+## Cambios
+- Nuevo `scraper/historial.mjs` (paso 3 de «Actualizar precios»): **no consulta ninguna tienda**. Lee `data/productos.json` y `data/productos-1.json` recién generados y agrega a `data/historial.json` el precio de cada producto por tienda solo cuando cambió. Formato: `fechas`, `tiendas` y `p` = `{"<n.º de tienda>|<id>": [fecha, precio, …]}`.
+- `node scraper/historial.mjs --git` reconstruye el historial desde las versiones de `data/` guardadas en git. Así se armó el archivo inicial: 18 fechas desde el 17 de octubre, 17 398 productos por tienda y 2 818 con cambios de precio. Pesa 563 KB (150 KB comprimido).
+- Catálogo y Mi lista: el desplegable «Precio en el tiempo», debajo del nombre, muestra una línea por tienda con una gráfica pequeña en escalones y el cambio («$2.75 (17/10) → $2.60 (11/12) · bajó 5.5 %»). El archivo se descarga solo la primera vez que se abre. Lo abierto sigue abierto aunque la tabla se vuelva a pintar.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 54 pruebas (nueva: solo se guardan los cambios, el mismo día se corrige, una fecha anterior no reescribe, y la clave de la página es igual a la del scraper).
+- `node tests/interfaz.cjs`: abre «Precio en el tiempo» en el catálogo y revisa el texto de cada tienda y la gráfica.
+
+# Bitácora — 14 de diciembre de 2026 (seleccionar varios y agrupar variantes)
+
+## Cambios
+- Cada producto del catálogo y de «En las tiendas ahora» tiene una casilla junto al nombre (en celular, junto a la ☆). La casilla del encabezado selecciona lo que se ve y las filas elegidas se marcan en verde.
+- Con algo elegido aparece abajo la barra `#selbar`: «N seleccionado(s) · Quitar selección · Agregar a una lista · **Agrupar variantes**».
+- **Grupos de variantes** (pestaña nueva «Grupos», la tercera): un grupo reúne el mismo producto en sus variantes, incluso de marcas o presentaciones distintas («Leche entera 1 L» de Salud, Australian…). El cuadro `#dgrupo` deja elegir un grupo existente o crear uno nuevo, con un nombre sugerido a partir de las palabras comunes sin marcas. Un producto del catálogo entra con una variante por tienda.
+- La pestaña muestra lo más barato por unidad (solo entre variantes con la misma unidad, la más común del grupo), el precio más bajo, lo más barato en cada tienda y la tabla de variantes con «Quitar». Se guarda en `canasta-sv-grupos-v1`.
+- **Sin consultas a las tiendas:** las variantes del catálogo toman el precio de cada catálogo nuevo (`refrescarGrupos`); las de «Buscar en las tiendas» conservan su precio y su fecha.
+- «Agregar a una lista» (favoritos) sigue disponible para varios a la vez. Solo agrega, sin repetir, y consulta los productos uno a la vez.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 53 pruebas.
+- `node tests/interfaz.cjs`: selecciona todo, crea la lista «Semanal» con 2 productos; vuelve a seleccionar, agrupa con el nombre sugerido «Leche entera 1 L», revisa el resumen, quita una variante y comprueba lo guardado. Capturas de escritorio y celular (3 pestañas abajo) revisadas.
+
 # Bitácora — 14 de diciembre de 2026 (descargar los resultados en Excel)
 
 ## Cambios

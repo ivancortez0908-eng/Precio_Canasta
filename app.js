@@ -15,6 +15,71 @@ const { equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, 
 // Oferta y precio anterior que reporta cada tienda; solo valen para esa tienda
 const oferta = x => ({ promo: x.promo || null, antes: x.antes > x.precio ? x.antes : null });
 
+// ---------- Tablas: ordenar con clic en el encabezado y ajustar el ancho de cada columna ----------
+// 1.er clic: números de mayor a menor y textos de la A a la Z; 2.º clic: al revés. Los vacíos van siempre al final.
+// El orden se aplica a todos los resultados antes de mostrar los primeros (no solo a la página visible).
+// El ancho se cambia arrastrando el borde derecho del encabezado; doble clic lo devuelve a automático. Todo queda en este navegador.
+const CLAVE_TABLAS = "canasta-sv-tablas-v1";
+let TABLAS = {};
+try { TABLAS = JSON.parse(localStorage.getItem(CLAVE_TABLAS)) || {}; } catch { TABLAS = {}; }
+const guardarTablas = () => { try { localStorage.setItem(CLAVE_TABLAS, JSON.stringify(TABLAS)); } catch { /* sin espacio: no se guarda */ } };
+const estTabla = id => (TABLAS[id] ??= { anchos: {} }, TABLAS[id].anchos ??= {}, TABLAS[id]);
+// Encabezado ordenable; tipo "n" (número) o "t" (texto). Sin tipo: solo se puede ajustar el ancho. antes: casilla de «seleccionar todos».
+const enc = (tabla, col, texto, tipo, antes = "") => {
+  const o = estTabla(tabla), act = tipo && o.col === col;
+  const baja = act && (tipo === "n") !== !!o.inv;   // flecha hacia abajo = de mayor a menor (o de la Z a la A al revés)
+  const orden = !act ? "none" : (tipo === "n") === !o.inv ? "descending" : "ascending";
+  const cuerpo = tipo ? `<button type="button" class="ordbtn" data-tabla="${tabla}" data-col="${esc(col)}" data-tipo="${tipo}">${esc(texto)}<span class="flecha" aria-hidden="true">${act ? (baja ? "▼" : "▲") : "↕"}</span></button>` : esc(texto);
+  return `<th data-col="${esc(col)}"${tipo ? ` aria-sort="${orden}"` : ""}>${antes ? `<span class="thsel">${antes}${cuerpo}</span>` : cuerpo}<span class="asa" aria-hidden="true" title="Arrastra para cambiar el ancho; doble clic: automático"></span></th>`;
+};
+const vacioOrden = v => v == null || v === "" || (typeof v === "number" && !isFinite(v));
+function ordenarTabla(tabla, filas, valor) {
+  const o = TABLAS[tabla];
+  if (!o?.col) return filas;
+  const vs = new Map(filas.map(r => [r, valor(r, o.col)]));
+  return [...filas].sort((a, b) => {
+    const x = vs.get(a), y = vs.get(b), vx = vacioOrden(x), vy = vacioOrden(y);
+    if (vx || vy) return vx - vy;
+    const c = typeof x === "number" && typeof y === "number" ? y - x : String(x).localeCompare(String(y), "es", { sensitivity: "base", numeric: true });
+    return o.inv ? -c : c;
+  });
+}
+// Anchos guardados: una hoja de estilo por tabla, por la posición actual de cada columna (las tiendas pueden cambiar)
+function aplicarAnchos(tabla) {
+  const t = $(tabla), o = estTabla(tabla);
+  if (!t?.querySelectorAll || !document.head) return;
+  let hoja = document.getElementById("anchos-" + tabla);
+  if (!hoja) { hoja = document.createElement("style"); hoja.id = "anchos-" + tabla; document.head.appendChild(hoja); }
+  hoja.textContent = [...t.querySelectorAll("thead th")].map((th, i) => {
+    const w = o.anchos[th.dataset.col];
+    return w ? `#${tabla} tr>:nth-child(${i + 1}){width:${w}px;min-width:${w}px;max-width:${w}px;white-space:normal;overflow-wrap:anywhere}` : "";
+  }).join("");
+}
+const REPINTAR = { tabla: () => render(), tv: () => pintarVivo(), tfav: () => pintarFav() };
+document.addEventListener?.("click", e => {
+  const b = e.target.closest?.("button.ordbtn"); if (!b) return;
+  const o = estTabla(b.dataset.tabla), col = b.dataset.col;
+  if (o.col === col) o.inv = !o.inv; else { o.col = col; o.inv = false; }
+  if (b.dataset.tabla === "tabla") limite = 60;
+  guardarTablas(); REPINTAR[b.dataset.tabla]?.();
+  document.querySelector?.(`#${b.dataset.tabla} button.ordbtn[data-col="${CSS.escape(col)}"]`)?.focus();
+});
+document.addEventListener?.("pointerdown", e => {
+  const asa = e.target.closest?.(".asa"); if (!asa) return;
+  e.preventDefault();
+  const th = asa.parentElement, tabla = th.closest("table").id, o = estTabla(tabla), x0 = e.clientX, w0 = th.getBoundingClientRect().width;
+  document.body.classList.add("ajustando");
+  const mover = ev => { o.anchos[th.dataset.col] = Math.max(48, Math.round(w0 + ev.clientX - x0)); aplicarAnchos(tabla); };
+  const soltar = () => { document.removeEventListener("pointermove", mover); document.body.classList.remove("ajustando"); guardarTablas(); };
+  document.addEventListener("pointermove", mover);
+  document.addEventListener("pointerup", soltar, { once: true });
+});
+document.addEventListener?.("dblclick", e => {
+  const asa = e.target.closest?.(".asa"); if (!asa) return;
+  const th = asa.parentElement, tabla = th.closest("table").id;
+  delete estTabla(tabla).anchos[th.dataset.col]; guardarTablas(); aplicarAnchos(tabla);
+});
+
 // ---------- Listas de favoritos (se guardan en este navegador) ----------
 // Cada tienda de un favorito: { p, url, nom, ref, id, f, manual, cambio, src: "cat" | "auto" }.
 // manual: elegido por la persona; cambio: elegido en la tabla de comparación; f.sin marca tiendas descartadas.
@@ -241,7 +306,7 @@ const actualizarViejos = () => { if (window.API_VIVO) actualizarItems(FAV.filter
 // Al cargar datos nuevos, actualiza los precios de los favoritos (por producto o por enlace de tienda)
 function refrescarFavs() {
   todos().forEach(mezclarCatalogo);
-  guardar();
+  guardar(); refrescarGrupos();
 }
 
 // ---------- Catálogo ----------
@@ -260,6 +325,67 @@ document.addEventListener?.("toggle", e => {
   cargandoDesc ??= fetch(D.descripciones, { cache: "no-cache" }).then(r => (r.ok ? r.json() : null))
     .then(x => { DESC = x && x.actualizado === D.actualizado && x.d && typeof x.d === "object" ? x.d : {}; }).catch(() => { DESC = {}; }).finally(llenar);
   llenar();
+}, true);
+// Precio en el tiempo: data/historial.json (lo arma scraper/historial.mjs con cada actualización, sin consultas extra).
+// Se descarga la primera vez que se abre «Precio en el tiempo». Misma clave que claveHist en scraper/historial.mjs.
+let HIST = null, cargandoHist = null;
+const claveHist = (ti, id, url) => {
+  if (id) return `${ti}|${id}`;
+  const m = String(url || "").match(/productId=(\d+)/);
+  const u = m ? "id:" + m[1] : String(url || "").replace(/^https?:\/\/[^/]+/, "").split("?")[0].replace(/\/+$/, "").toLowerCase();
+  return u ? `${ti}|${u}` : "";
+};
+// Serie de una tienda: [[fecha, precio], …] (solo los cambios)
+const serieHist = (tienda, id, url) => {
+  const ti = HIST?.tiendas?.indexOf(tienda) ?? -1, s = ti < 0 ? null : HIST.p[claveHist(ti, id, url)];
+  const out = [];
+  for (let i = 0; s && i < s.length; i += 2) out.push([HIST.fechas[s[i]], s[i + 1], s[i]]);
+  return out;
+};
+// Línea pequeña en escalones: eje horizontal = todas las fechas del historial
+function lineaHist(s) {
+  const W = 120, H = 26, n = HIST.fechas.length - 1 || 1, ps = s.map(x => x[1]), lo = Math.min(...ps), hi = Math.max(...ps);
+  const X = fi => (fi / n * W).toFixed(1), Y = p => (hi === lo ? H / 2 : 3 + (hi - p) / (hi - lo) * (H - 6)).toFixed(1);
+  let d = `M${X(s[0][2])} ${Y(s[0][1])}`;
+  for (let i = 1; i < s.length; i++) d += ` H${X(s[i][2])} V${Y(s[i][1])}`;
+  return `<svg class="linea" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><path d="${d} H${W}"/></svg>`;
+}
+// Una línea por tienda: «$2.75 (17/10) → $2.60 (11/12) · bajó 5.5 %», o «sin cambios desde el 17/10»
+function textoHist(tiendas) {
+  if (!HIST) return `<p class="msg">${cargandoHist ? "Cargando el historial…" : ""}</p>`;
+  const filas = tiendas.map(([t, id, url]) => [t, serieHist(t, id, url)]).filter(([, s]) => s.length);
+  if (!filas.length) return `<p>Aún no hay historial de este producto.</p>`;
+  return filas.map(([t, s]) => {
+    const a = s[0], b = s.at(-1), cambio = (b[1] - a[1]) / a[1] * 100;
+    const tx = s.length < 2 ? `${fmt(b[1])} sin cambios desde el ${fecha(a[0])}`
+      : `${fmt(a[1])} (${fecha(a[0])}) → ${fmt(b[1])} (${fecha(b[0])}) · ${Math.abs(cambio) < 0.05 ? "igual que al inicio" : `${cambio < 0 ? "bajó" : "subió"} ${Math.abs(cambio).toFixed(1)} %`}${s.length > 2 ? ` · ${s.length - 1} cambios` : ""}`;
+    return `<p class="hfila"><b>${esc(t)}:</b> ${s.length > 1 ? lineaHist(s) : ""}<span>${tx}</span></p>`;
+  }).join("");
+}
+const tiendasItem = it => it.t.map(e => [D.supers[e[0]], e[7], e[2]]);
+const tiendasFavHist = f => Object.entries(f.t).map(([s, v]) => [s, pidDe(v), v.url]);
+// Los abiertos siguen abiertos aunque la tabla se vuelva a pintar (p. ej. al llegar precios)
+const histAbiertos = new Set();
+const hist = (tipo, clave, ts) => {
+  const k = tipo + ":" + clave, open = histAbiertos.has(k);
+  return `<details class="hist" data-tipo="${tipo}" data-k="${esc(String(clave))}"${open ? " open" : ""}><summary>Precio en el tiempo</summary>${open ? textoHist(ts) : ""}</details>`;
+};
+function llenarHist() {
+  document.querySelectorAll?.("details.hist[open]").forEach(x => {
+    const it = x.dataset.tipo === "item" ? D?.items[+x.dataset.k] : null, f = x.dataset.tipo === "fav" ? FAV.find(y => y.id === x.dataset.k) : null;
+    const ts = it ? tiendasItem(it) : f ? tiendasFavHist(f) : [];
+    x.innerHTML = `<summary>Precio en el tiempo</summary>${textoHist(ts)}`;
+  });
+}
+document.addEventListener?.("toggle", e => {
+  const d = e.target;
+  if (!d?.matches?.("details.hist")) return;
+  histAbiertos[d.open ? "add" : "delete"](d.dataset.tipo + ":" + d.dataset.k);
+  if (!d.open) return;
+  cargandoHist ??= fetch("data/historial.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : null))
+    .then(x => { HIST = x && Array.isArray(x.fechas) && x.p ? x : { fechas: [], tiendas: [], p: {} }; })
+    .catch(() => { HIST = { fechas: [], tiendas: [], p: {} }; }).finally(llenarHist);
+  llenarHist();
 }, true);
 const dif = it => { const v = it.t.map(x => x[1]); return it.t.length > 1 ? (Math.max(...v) - Math.min(...v)) / Math.min(...v) : -1; };
 
@@ -299,9 +425,13 @@ function pintarCats() {
     .map(([c, n]) => `<button type="button" data-c="${c}" aria-pressed="${c === CAT}">${n}</button>`).join("");
   $("cats").hidden = false;
 }
+// Resultados del catálogo en el orden de la pantalla (orden por encabezado si se eligió); los usa también «Descargar Excel»
+const resultadosCatalogo = () => ordenarTabla("tabla", filtrar(), (it, c) => c === "n" ? it.n : c === "pu" ? (it.pu > 0 ? it.pu : null) : it.t.find(x => D.supers[x[0]] === c.slice(2))?.[1]);
 function render() {
   if (!D) return;
-  const r = filtrar(), S = D.supers;
+  const S = D.supers;
+  // Orden por encabezado (si se eligió): se aplica a todo el resultado, antes de mostrar los primeros
+  const r = resultadosCatalogo();
   const q = $("q").value.trim();
   // Con la búsqueda vacía se ven las mayores diferencias del catálogo
   $("cattit").textContent = q ? "En el catálogo guardado" : $("ord").value === "dif" ? "Mayores diferencias entre tiendas" : "Todo el catálogo";
@@ -310,13 +440,15 @@ function render() {
   // Si ya se buscó en las tiendas y el catálogo no tiene nada, la sección vacía no se muestra
   $("seccat").hidden = !r.length && !$("secvivo").hidden;
   $("expcat").hidden = !r.length;
-  let h = `<thead><tr><th>Producto</th>${S.map(s => `<th>${esc(s)}</th>`).join("")}<th>Por unidad</th><th>Fav.</th></tr></thead><tbody>`;
+  const vis = r.slice(0, limite);
+  visiblesSel.tabla = vis.map(x => ({ tipo: "item", x }));
+  let h = `<thead><tr>${enc("tabla", "n", "Producto", "t", vis.length ? casillaTodos("tabla", vis.map(x => claveSel("item", x))) : "")}${S.map(s => enc("tabla", "s:" + s, s, "n")).join("")}${enc("tabla", "pu", "Por unidad", "n")}${enc("tabla", "fav", "Fav.")}</tr></thead><tbody>`;
   const vacio = CAT ? `No hay productos de «${NOMBRES_CATEGORIA[CAT]}»${q ? " con esa búsqueda" : ""} en el catálogo guardado. Toca «Todo» para ver las demás categorías.`
     : `No hay resultados en el catálogo guardado.${q.length > 1 ? " Usa «Buscar en las tiendas» para consultarlo en el momento." : ""}`;
   if (!r.length) h += `<tr><td colspan="${S.length + 3}">${vacio}</td></tr>`;
   for (const it of r.slice(0, limite)) {
     const min = Math.min(...it.t.map(x => x[1]));
-    h += `<tr><td><div class="pfila">${catConFotos ? foto(it.img, it.c) : ""}<div>${esc(it.n)}<small>${it.m ? `<span class="marca">${esc(it.m)}</span>` : "Marca no indicada"}${tam(it) ? " · " + tam(it) : ""}${etqCat(it.c)}${it.k ? `<span class="tag">${TAG[it.k]}</span>` : ""}</small>${desc(it)}</div></div></td>` +
+    h += `<tr${SEL.has(claveSel("item", it)) ? ` class="elegida"` : ""}><td><div class="pfila">${casillaSel("item", it, it.n)}${catConFotos ? foto(it.img, it.c) : ""}<div>${esc(it.n)}<small>${it.m ? `<span class="marca">${esc(it.m)}</span>` : "Marca no indicada"}${tam(it) ? " · " + tam(it) : ""}${etqCat(it.c)}${it.k ? `<span class="tag">${TAG[it.k]}</span>` : ""}</small>${desc(it)}${hist("item", it.i, tiendasItem(it))}</div></div></td>` +
       S.map((_, si) => {
         const e = it.t.find(x => x[0] === si);
         if (!e) return `<td class="na">—</td>`;
@@ -326,12 +458,12 @@ function render() {
       `<td>${it.pu > 0 ? `${fpu(it.pu)}<small>por ${it.pl}</small>` : "—"}</td>` +
       `<td>${estrella(`data-i="${it.i}"`, !!favoritoItem(it))}</td></tr>`;
   }
-  $("tabla").innerHTML = h + "</tbody>";
+  $("tabla").innerHTML = h + "</tbody>"; aplicarAnchos("tabla");
   // Celular: nombre, precios con su tienda (el más barato primero), precio por unidad y ☆
   $("mcat").innerHTML = !r.length ? `<p class="msg">${vacio}</p>` : r.slice(0, limite).map(it => {
     const min = Math.min(...it.t.map(x => x[1]));
     return `<article class="mitem"><div class="mfila${catConFotos ? " confoto" : ""}">${catConFotos ? foto(it.img, it.c) : ""}<span class="mnom">${esc(it.n)}<small>${it.m ? `<span class="marca">${esc(it.m)}</span>` : "Marca no indicada"}${tam(it) ? " · " + tam(it) : ""}${etqCat(it.c)}</small></span>` +
-      estrella(`data-i="${it.i}"`, !!favoritoItem(it)) +
+      `<span class="macc">${casillaSel("item", it, it.n)}${estrella(`data-i="${it.i}"`, !!favoritoItem(it))}</span>` +
       `<span class="mprecios">${[...it.t].sort((a, b) => a[1] - b[1]).map(e => chip(S[e[0]], e[1], e[1] === min && it.t.length > 1, "", e[2])).join("")}</span>` +
       (it.pu > 0 ? `<small class="mpu">${fpu(it.pu)} por ${it.pl}</small>` : "") + "</div></article>";
   }).join("");
@@ -353,7 +485,7 @@ function notaOferta(v, cant) {
 const sinCat = () => `Ningún resultado de «${NOMBRES_CATEGORIA[CAT]}» en esta búsqueda. Toca «Todo» para verlos todos.`;
 function pintarVivo() {
   // Solo los resultados que contienen al menos 2 palabras de la búsqueda, salvo que la persona pida ver todos
-  const o = $("ordv").value, visibles = RV.filter(x => verTodos || x.coincide), r = visibles.filter(x => !CAT || x.c === CAT), ocultos = RV.length - RV.filter(x => x.coincide).length;
+  let o = $("ordv").value, visibles = RV.filter(x => verTodos || x.coincide), r = visibles.filter(x => !CAT || x.c === CAT), ocultos = RV.length - RV.filter(x => x.coincide).length;
   $("ocultos").hidden = !ocultos;
   const motivo = codigoRV ? "no son el mismo producto ni uno equivalente" : "no coinciden con 2 palabras de tu búsqueda";
   $("ocultostxt").textContent = verTodos ? `Se muestran también ${ocultos} resultado(s) que ${motivo}. ` : `Se ocultaron ${ocultos} resultado(s) de otros productos (${motivo}). `;
@@ -361,20 +493,23 @@ function pintarVivo() {
   // Con código: primero el mismo producto, luego las equivalencias aprobadas y después las de nombre y tamaño
   const rango = x => x.porCodigo ? 2 : x.porEquivalencia ? 1 : 0;
   r.sort((a, b) => rango(b) - rango(a) || (o === "pu" ? puDe(a) - puDe(b) : a.precio - b.precio));
+  r = ordenarTabla("tv", r, (x, c) => c === "n" ? x.nombre : c === "tienda" ? x.tienda : c === "precio" ? x.precio : x.pu > 0 ? x.pu : null);
   const etq = x => x.porCodigo ? `<span class="tag">${TAG.ean}</span>` : x.porEquivalencia ? `<span class="tag">${TAG.manual}</span>` : codigoRV && x.coincide ? `<span class="tag">${TAG.nombre}</span>` : "";
   const min = r.length ? Math.min(...r.map(x => x.precio)) : 0, conFotos = RV.some(x => fotoOk(x.img));
+  visiblesSel.tv = r.map(x => ({ tipo: "vivo", x }));
   ultimoVivo = r; $("expvivo").hidden = !r.length;
   $("tv").innerHTML = r.length
-    ? `<thead><tr><th>Producto</th><th>Tienda</th><th>Precio</th><th>Por unidad</th><th>Fav.</th></tr></thead><tbody>` + r.map(x => `<tr>
-        <td><div class="pfila">${conFotos ? foto(x.img, x.c) : ""}<div>${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></div></div></td>
+    ? `<thead><tr>${enc("tv", "n", "Producto", "t", casillaTodos("tv", r.map(x => claveSel("vivo", x))))}${enc("tv", "tienda", "Tienda", "t")}${enc("tv", "precio", "Precio", "n")}${enc("tv", "pu", "Por unidad", "n")}${enc("tv", "fav", "Fav.")}</tr></thead><tbody>` + r.map(x => `<tr${SEL.has(claveSel("vivo", x)) ? ` class="elegida"` : ""}>
+        <td><div class="pfila">${casillaSel("vivo", x, x.nombre)}${conFotos ? foto(x.img, x.c) : ""}<div>${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></div></div></td>
         <td><span class="store">${esc(x.tienda)}</span></td>
         <td class="${x.precio === min && r.length > 1 ? "best" : ""}">${(x.precio === min && r.length > 1 ? barato : h => h)(`<a href="${esc(x.url)}" target="_blank" rel="noopener">${fmt(x.precio)}</a>`)}${notaOferta({ p: x.precio, ...oferta(x) })}</td>
         <td>${x.pu > 0 ? `${fpu(x.pu)}<small>por ${x.pl}</small>` : "—"}</td>
         <td>${estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x))}</td></tr>`).join("") + "</tbody>"
     : visibles.length ? `<tbody><tr><td>${sinCat()}</td></tr></tbody>` : "";
+  aplicarAnchos("tv");
   // Celular: un renglón por resultado con su tienda, precio, oferta y ☆
   $("mvivo").innerHTML = r.map(x => `<article class="mitem"><div class="mfila${conFotos ? " confoto" : ""}">${conFotos ? foto(x.img, x.c) : ""}<span class="mnom">${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></span>` +
-    estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x)) +
+    `<span class="macc">${casillaSel("vivo", x, x.nombre)}${estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x))}</span>` +
     `<span class="mprecios">${chip(x.tienda, x.precio, x.precio === min && r.length > 1, leerPromo(x.promo) ? "<i>oferta</i>" : "", x.url)}</span>` +
     `<span class="mpu">${x.pu > 0 ? `<small>${fpu(x.pu)} por ${x.pl}</small>` : ""}${notaOferta({ p: x.precio, ...oferta(x) })}</span></div></article>`).join("") + (!r.length && visibles.length ? `<p class="msg">${sinCat()}</p>` : "");
 }
@@ -418,6 +553,159 @@ async function vivo(q) {
   } catch (e) { if (e.name !== "AbortError") { const t = "No se pudo consultar: " + e.message + ". Puedes reintentar."; estadoVivo(t, t); } }
 }
 
+// ---------- Selección de varios productos (catálogo y resultados de las tiendas) ----------
+// La casilla de cada producto lo agrega a la selección; la barra #selbar ofrece «Agregar a una lista» (crear una o elegir varias).
+const SEL = new Map();   // clave → { tipo: "item" | "vivo", x }
+const claveSel = (tipo, x) => (tipo === "item" ? "i:" + x.i : "v:" + x.id);
+const casillaSel = (tipo, x, nombre) => { const k = claveSel(tipo, x);
+  return `<input type="checkbox" class="sel" data-sel="${esc(k)}"${SEL.has(k) ? " checked" : ""} aria-label="Seleccionar ${esc(nombre)}">`; };
+// Casilla del encabezado: selecciona o quita todos los que se ven en esa tabla
+const casillaTodos = (tabla, claves) => { const n = claves.filter(k => SEL.has(k)).length;
+  return `<input type="checkbox" class="sel todos" data-tabla="${tabla}"${n && n === claves.length ? " checked" : ""} aria-label="Seleccionar todos los que se ven">`; };
+const visiblesSel = { tabla: [], tv: [] };   // [{ tipo, x }] de lo que se ve en cada tabla
+function pintarSel() {
+  const n = SEL.size;
+  $("selbar").hidden = !n;
+  $("selnum").textContent = `${n} producto(s) seleccionado(s)`;
+}
+function cambiarSel(e) {
+  const c = e.target;
+  if (!c?.matches?.("input.sel")) return false;
+  if (c.classList.contains("todos")) {
+    for (const o of visiblesSel[c.dataset.tabla] || []) { const k = claveSel(o.tipo, o.x); if (c.checked) SEL.set(k, o); else SEL.delete(k); }
+  } else {
+    const k = c.dataset.sel, [tipo] = k.split(":");
+    const x = tipo === "i" ? D?.items[+k.slice(2)] : RV.find(r => r.id === k.slice(2));
+    if (c.checked && x) SEL.set(k, { tipo: tipo === "i" ? "item" : "vivo", x }); else SEL.delete(k);
+  }
+  render(); pintarVivo(); pintarSel();
+  return true;
+}
+
+// ---------- Grupos de variantes (pestaña Grupos) ----------
+// Un grupo reúne el mismo producto en sus variantes, aunque sean de marcas o presentaciones distintas (p. ej. «Leche entera 1 L»
+// de Salud, Australian y Dos Pinos), para ver cuál conviene. Se arma con los productos seleccionados en Buscar. No consulta
+// tiendas: los precios del catálogo se actualizan solos con cada catálogo nuevo; los de «Buscar en las tiendas» guardan su fecha.
+const CLAVE_GRUPOS = "canasta-sv-grupos-v1";
+let GRUPOS = [], GACTIVO = null;
+try {
+  const d = JSON.parse(localStorage.getItem(CLAVE_GRUPOS) || "null");
+  if (d && Array.isArray(d.grupos)) GRUPOS = d.grupos.filter(g => g && typeof g.id === "string" && Array.isArray(g.items))
+    .map(g => ({ id: g.id, nombre: String(g.nombre || "Grupo").slice(0, 40), items: g.items.filter(v => v && v.k && precioValido(v.precio)) }));
+  GACTIVO = GRUPOS.find(g => g.id === d?.activo) || GRUPOS[0] || null;
+} catch {}
+const guardarGrupos = () => { try { localStorage.setItem(CLAVE_GRUPOS, JSON.stringify({ activo: GACTIVO?.id, grupos: GRUPOS })); } catch {} $("ng").textContent = GRUPOS.length; };
+// Variantes de un producto seleccionado: del catálogo, una por tienda; de las tiendas, la del resultado
+function variantesDe(o) {
+  if (o.tipo === "item") return o.x.t.map(e => ({ k: `c:${D.supers[e[0]]}|${e[7] || e[2]}`, tienda: D.supers[e[0]], id: e[7] || "", nombre: e[4] || o.x.n, marca: o.x.m || e[5] || "",
+    q: o.x.q, u: o.x.u, precio: e[1], pu: e[3] > 0 ? e[3] : null, pl: o.x.pl || "", url: e[2] || "", img: o.x.img || "", f: D.actualizado, src: "cat" }));
+  const x = o.x;
+  return [{ k: "v:" + x.id, tienda: x.tienda, id: x.pid || "", nombre: x.nombre, marca: x.marca || "", q: x.q, u: x.u, precio: x.precio, pu: x.pu > 0 ? x.pu : null,
+    pl: x.pl || "", url: x.url || "", img: x.img || "", f: fechaRV, src: "vivo", promo: x.promo || null }];
+}
+// Nombre sugerido: las palabras que tienen en común todos los seleccionados (sin marcas), o el inicio del primero
+function nombreSugerido(xs) {
+  const nombres = xs.map(o => o.tipo === "item" ? o.x.n : o.x.nombre), marcas = new Set(xs.map(o => norm(o.tipo === "item" ? o.x.m : o.x.marca)));
+  const palabras = nombres.map(n => n.split(/\s+/));
+  const comunes = palabras[0].filter(w => !marcas.has(norm(w)) && palabras.every(p => p.some(y => norm(y) === norm(w))));
+  return (comunes.length ? comunes.join(" ") : palabras[0].slice(0, 3).join(" ")).slice(0, 40);
+}
+// Con cada catálogo nuevo, las variantes del catálogo toman el precio de ese día (por tienda e ID o enlace)
+function refrescarGrupos() {
+  if (!D || D.ejemplo) return;
+  const por = new Map();
+  for (const it of D.items) for (const e of it.t) por.set(`c:${D.supers[e[0]]}|${e[7] || e[2]}`, e);
+  for (const g of GRUPOS) for (const v of g.items) {
+    const e = v.src === "cat" && por.get(v.k);
+    if (e && (!v.f || v.f <= D.actualizado)) Object.assign(v, { precio: e[1], pu: e[3] > 0 ? e[3] : v.pu, f: D.actualizado });
+  }
+  guardarGrupos();
+}
+let porAgrupar = null;
+function abrirGrupo(xs) {
+  porAgrupar = xs;
+  const n = xs.reduce((a, o) => a + variantesDe(o).length, 0);
+  $("dgprod").textContent = `${xs.length} producto(s) seleccionado(s)${n > xs.length ? ` (${n} precios por tienda)` : ""}. Elige un grupo o crea uno nuevo.`;
+  $("dgopts").innerHTML = GRUPOS.map(g => `<label><input type="radio" name="dgr" value="${esc(g.id)}"${g === GACTIVO ? " checked" : ""}><span>${esc(g.nombre)} <small>(${g.items.length})</small></span></label>`).join("") +
+    `<label><input type="radio" name="dgr" value=""${GRUPOS.length ? "" : " checked"}><span>Grupo nuevo</span></label>`;
+  $("dgnombre").value = nombreSugerido(xs);
+  const d = $("dgrupo");
+  if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute("open", "");
+}
+const nuevoElegido = () => ($("dgopts").querySelector?.("input:checked")?.value || "") === "";
+$("dgnombre").oninput = () => { const r = [...($("dgopts").querySelectorAll?.("input") || [])].find(x => x.value === ""); if (r) r.checked = true; };
+$("dgcancelar").onclick = () => { porAgrupar = null; $("dgrupo").close?.(); };
+$("dgrupo").onclose = () => { porAgrupar = null; };
+$("dgguardar").onclick = () => {
+  if (!porAgrupar) return;
+  let g;
+  if (nuevoElegido()) {
+    const nombre = $("dgnombre").value.trim();
+    if (!nombre) { $("dgnombre").focus(); return; }
+    g = { id: "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nombre: nombre.slice(0, 40), items: [] };
+    GRUPOS.push(g);
+  } else g = GRUPOS.find(x => x.id === $("dgopts").querySelector("input:checked").value);
+  if (!g) return;
+  const ks = new Set(g.items.map(v => v.k));
+  for (const o of porAgrupar) for (const v of variantesDe(o)) if (precioValido(v.precio) && !ks.has(v.k)) { g.items.push(v); ks.add(v.k); }
+  GACTIVO = g; guardarGrupos();
+  porAgrupar = null; $("dgrupo").close?.();
+  SEL.clear(); pintarSel(); render(); pintarVivo();
+  pestana(3);
+};
+// Vista del grupo: lo más barato por unidad, el precio más bajo y lo más barato en cada tienda; tabla de variantes
+function pintarGrupos() {
+  $("ng").textContent = GRUPOS.length;
+  $("gsel").innerHTML = GRUPOS.map(g => `<option value="${esc(g.id)}"${g === GACTIVO ? " selected" : ""}>${esc(g.nombre)} (${g.items.length})</option>`).join("");
+  $("gsel").disabled = $("gmenu").disabled = !GRUPOS.length;
+  const g = GACTIVO, vs = g ? [...g.items] : [];
+  $("gres").hidden = !vs.length;
+  if (!g) { $("gmsg").textContent = "Aún no tienes grupos. En Buscar, marca la casilla de las variantes de un producto (de cualquier marca) y toca «Agrupar variantes»."; $("tgrupo").innerHTML = $("mgrupo").innerHTML = ""; return; }
+  $("gmsg").textContent = vs.length ? `${vs.length} variante(s) en «${g.nombre}».` : `«${g.nombre}» está vacío. Agrega variantes desde Buscar.`;
+  // El precio por unidad solo se compara entre variantes con la misma unidad (la más común del grupo)
+  const cuenta = {}; vs.forEach(v => { if (v.pu > 0) cuenta[v.pl] = (cuenta[v.pl] || 0) + 1; });
+  const pl = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0];
+  const comparable = v => v.pu > 0 && v.pl === pl;
+  vs.sort((a, b) => (comparable(b) - comparable(a)) || (comparable(a) ? a.pu - b.pu : 0) || a.precio - b.precio);
+  const minPu = Math.min(...vs.filter(comparable).map(v => v.pu)), minP = Math.min(...vs.map(v => v.precio));
+  const nom = v => `${esc(v.nombre)}${v.marca ? ` <span class="marca">${esc(v.marca)}</span>` : ""}`;
+  const porTienda = {};
+  for (const v of vs) { const a = porTienda[v.tienda]; if (!a || (comparable(v) && (!comparable(a) || v.pu < a.pu)) || (!comparable(a) && !comparable(v) && v.precio < a.precio)) porTienda[v.tienda] = v; }
+  const mpu = vs.find(v => comparable(v) && v.pu === minPu), mp = vs.find(v => v.precio === minP);
+  $("gresumen").innerHTML = (mpu ? `<p class="gmejor">Más barato por ${esc(pl)}: <b>${nom(mpu)}</b> en ${esc(mpu.tienda)}, ${fpu(mpu.pu)} por ${esc(pl)} (${fmt(mpu.precio)}).</p>` : "") +
+    (mp && mp !== mpu ? `<p>Precio más bajo: ${nom(mp)} en ${esc(mp.tienda)}, ${fmt(mp.precio)}.</p>` : "") +
+    `<p class="msg">En cada tienda: ${Object.entries(porTienda).map(([t, v]) => `${esc(t)} ${comparable(v) ? `${fpu(v.pu)} por ${esc(pl)}` : fmt(v.precio)} (${esc(v.marca || v.nombre)})`).join(" · ")}</p>`;
+  const precio = v => v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${fmt(v.precio)}</a>` : fmt(v.precio);
+  $("tgrupo").innerHTML = `<thead><tr><th>Variante</th><th>Tienda</th><th>Precio</th><th>Por unidad</th><th>Fecha</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>` +
+    vs.map(v => `<tr><td><div class="pfila">${foto(v.img, categoria(v.nombre))}<div>${esc(v.nombre)}<small>${v.marca ? `<span class="marca">${esc(v.marca)}</span>` : "Marca no indicada"}${tam(v) ? " · " + tam(v) : ""}</small></div></div></td>` +
+      `<td><span class="store">${esc(v.tienda)}</span></td>` +
+      `<td class="${v.precio === minP && vs.length > 1 ? "best" : ""}">${v.precio === minP && vs.length > 1 ? barato(precio(v)) : precio(v)}</td>` +
+      `<td class="${comparable(v) && v.pu === minPu && vs.length > 1 ? "best" : ""}">${v.pu > 0 ? `${(comparable(v) && v.pu === minPu && vs.length > 1 ? barato : h => h)(fpu(v.pu))}<small>por ${esc(v.pl)}</small>` : "—"}</td>` +
+      `<td><small class="f">${v.f ? "al " + fecha(v.f) : ""}${v.src === "cat" ? " · catálogo" : ""}</small></td>` +
+      `<td><button class="rm" data-a="gquitar" data-k="${esc(v.k)}" aria-label="Quitar ${esc(v.nombre)} de ${esc(v.tienda)} del grupo">Quitar</button></td></tr>`).join("") + "</tbody>";
+  $("mgrupo").innerHTML = vs.map(v => `<article class="mitem"><div class="mfila confoto">${foto(v.img, categoria(v.nombre))}<span class="mnom">${esc(v.nombre)}<small>${v.marca ? `<span class="marca">${esc(v.marca)}</span>` : "Marca no indicada"}${tam(v) ? " · " + tam(v) : ""}</small></span>` +
+    `<button class="rm" data-a="gquitar" data-k="${esc(v.k)}" aria-label="Quitar ${esc(v.nombre)} de ${esc(v.tienda)} del grupo">Quitar</button>` +
+    `<span class="mprecios">${chip(v.tienda, v.precio, (comparable(v) ? v.pu === minPu : v.precio === minP) && vs.length > 1, "", v.url)}</span>` +
+    `<span class="mpu">${v.pu > 0 ? `<small>${fpu(v.pu)} por ${esc(v.pl)}</small>` : ""}<small class="f">${v.f ? "al " + fecha(v.f) : ""}</small></span></div></article>`).join("");
+}
+$("tgrupo").onclick = e => {
+  const b = e.target.closest("button[data-a=gquitar]"); if (!b || !GACTIVO) return;
+  GACTIVO.items = GACTIVO.items.filter(v => v.k !== b.dataset.k); guardarGrupos(); pintarGrupos();
+};
+$("mgrupo").onclick = e => $("tgrupo").onclick(e);
+$("gsel").onchange = e => { GACTIVO = GRUPOS.find(g => g.id === e.target.value) || GACTIVO; guardarGrupos(); pintarGrupos(); };
+const menuGrupo = abrir => { $("gacciones").hidden = !abrir; $("gmenu").setAttribute("aria-expanded", abrir); if (abrir) $("gacciones").querySelector("button")?.focus(); };
+$("gmenu").onclick = () => menuGrupo($("gacciones").hidden);
+$("gacciones").onkeydown = e => { if (e.key === "Escape") { menuGrupo(false); $("gmenu").focus(); } };
+document.addEventListener?.("click", e => { if (!$("gacciones").hidden && !e.target.closest?.("#gmenu, #gacciones")) menuGrupo(false); });
+$("grenombrar").onclick = () => { menuGrupo(false); const n = GACTIVO && prompt("Nuevo nombre del grupo:", GACTIVO.nombre); if (n && n.trim()) { GACTIVO.nombre = n.trim().slice(0, 40); guardarGrupos(); pintarGrupos(); } };
+$("gborrar").onclick = () => {
+  menuGrupo(false);
+  if (!GACTIVO || !confirm(`¿Eliminar el grupo «${GACTIVO.nombre}»?`)) return;
+  GRUPOS = GRUPOS.filter(g => g !== GACTIVO); GACTIVO = GRUPOS[0] || null; guardarGrupos(); pintarGrupos();
+};
+$("selagrupar").onclick = () => { if (SEL.size) abrirGrupo([...SEL.values()]); };
+
 // ---------- Cuadro «Guardar en una lista» (se abre con la ☆) ----------
 // Las casillas y las listas nuevas quedan pendientes: «Guardar» las aplica; «Cancelar» o Esc cierran sin cambiar nada.
 const buscarEn = (lista, o) => o.tipo === "item" ? favoritoItem(o.x, lista.items) : favoritoVivo(o.x, lista.items);
@@ -425,6 +713,13 @@ const nuevoDe = o => o.tipo === "item" ? favDeItem(o.x) : favDeVivo(o.x);
 let elegidas = new Map(), nuevas = [];   // id de lista → marcada; listas por crear { id, nombre, on }
 function pintarDialogo() {
   const o = porGuardar; if (!o) return;
+  // Varios seleccionados: las casillas empiezan vacías y solo agregan (lo que ya está en una lista no se repite ni se quita)
+  if (o.tipo === "varios") {
+    $("dlprod").textContent = `${o.xs.length} producto(s) seleccionado(s). Marca las listas donde agregarlos o crea una nueva; los que ya estén en una lista no se repiten.`;
+    $("dlopts").innerHTML = LISTAS.map(l => `<label><input type="checkbox" data-l="${esc(l.id)}"${elegidas.get(l.id) ? " checked" : ""}><span>${esc(l.nombre)} <small>(${l.items.length}${o.xs.some(x => buscarEn(l, x)) ? `, ya tiene ${o.xs.filter(x => buscarEn(l, x)).length} de estos` : ""})</small></span></label>`).join("") +
+      nuevas.map(n => `<label><input type="checkbox" data-l="${esc(n.id)}"${n.on ? " checked" : ""}><span>${esc(n.nombre)} <small>(nueva)</small></span></label>`).join("");
+    return;
+  }
   $("dlprod").textContent = o.tipo === "item" ? o.x.n : `${o.x.nombre} · ${o.x.tienda}`;
   const casilla = (id, nombre, n, on) => `<label><input type="checkbox" data-l="${esc(id)}"${on ? " checked" : ""}><span>${esc(nombre)} <small>(${n})</small></span></label>`;
   $("dlopts").innerHTML = LISTAS.map(l => casilla(l.id, l.nombre, l.items.length, elegidas.has(l.id) ? elegidas.get(l.id) : !!buscarEn(l, o))).join("") +
@@ -448,8 +743,22 @@ $("dlnueva").onsubmit = e => {
   nuevas.push({ id: "n" + nuevas.length, nombre: nombre.slice(0, 40), on: true });
   pintarDialogo();
 };
+// Agrega varios productos a una lista sin repetir; los precios de las demás tiendas se consultan después, uno a la vez
+function agregarVarios(xs, lista) {
+  const nuevos = [];
+  for (const o of xs) if (!buscarEn(lista, o)) { const f = { ...JSON.parse(JSON.stringify(nuevoDe(o))), cant: 1 }; lista.items.push(f); nuevos.push(f); }
+  return nuevos;
+}
 $("dlguardar").onclick = () => {
   const o = porGuardar; if (!o) return;
+  if (o.tipo === "varios") {
+    const destino = [...LISTAS.filter(l => elegidas.get(l.id)), ...nuevas.filter(n => n.on).map(n => crearLista(n.nombre))];
+    if (!destino.length) { $("dlprod").textContent = "Marca una lista o crea una nueva para agregar los productos."; return; }
+    const nuevos = destino.flatMap(l => agregarVarios(o.xs, l));
+    guardar(); SEL.clear(); pintarSel(); cerrarListas(); pintarFav(); render(); pintarVivo();
+    actualizarItems(nuevos);
+    return;
+  }
   for (const l of [...LISTAS]) {
     const ya = buscarEn(l, o);
     if (elegidas.has(l.id) && !!ya !== elegidas.get(l.id)) alternar(ya || nuevoDe(o), l);
@@ -485,9 +794,9 @@ function pintarFav(fondo = false) {
   if (!FAV.length) { $("tfav").innerHTML = $("mfav").innerHTML = ""; pintarAyuda(); return; }
   // Contenido de cada producto y tienda; lo usan la tabla (computadora) y la lista compacta (celular)
   const conFotos = FAV.some(f => fotoOk(f.img));
-  const filas = FAV.map(f => {
+  let filas = FAV.map(f => {
     const ps = Object.values(f.t).map(v => costo(v, f.cant)), min = Math.min(...ps), id = esc(f.id), consultando = pendientes.has(f);
-    const info = `<small>${f.m ? `<span class="marca">${esc(f.m)}</span>` : "Marca no indicada"}${tam(f) ? " · " + tam(f) : ""}</small>`, nombre = esc(f.n) + info;
+    const info = `<small>${f.m ? `<span class="marca">${esc(f.m)}</span>` : "Marca no indicada"}${tam(f) ? " · " + tam(f) : ""}</small>${Object.keys(f.t).length ? hist("fav", f.id, tiendasFavHist(f)) : ""}`, nombre = esc(f.n) + info;
     const img = conFotos ? foto(f.img, categoria(f.n)) : "";
     const acciones = `<small class="consulta">${esc(consultando ? "Consultando las tiendas…" : f.estado || "Precios guardados. Actualiza para consultar las tiendas.")}</small><span class="filafav"><span class="stp"><button data-a="menos" data-id="${id}" aria-label="Menos">−</button><input class="qty" type="number" min="1" max="99" value="${f.cant}" data-id="${id}" aria-label="Cantidad de ${esc(f.n)}"><button data-a="mas" data-id="${id}" aria-label="Más">+</button></span>` +
       `<button class="rm" data-a="rm" data-id="${id}">Quitar</button></span><button class="retry" data-a="refresh" data-id="${id}" ${consultando ? "disabled" : ""}>Consultar tiendas</button>`;
@@ -504,8 +813,10 @@ function pintarFav(fondo = false) {
     });
     return { f, id, nombre, info, acciones, celdas, img };
   });
-  $("tfav").innerHTML = `<thead><tr><th>Producto y cantidad</th>${S.map(s => `<th>${esc(s)}</th>`).join("")}</tr></thead><tbody>` +
+  filas = ordenarTabla("tfav", filas, (r, c) => c === "n" ? r.f.n : r.f.t[c.slice(2)] ? costo(r.f.t[c.slice(2)], r.f.cant) : null);
+  $("tfav").innerHTML = `<thead><tr>${enc("tfav", "n", "Producto y cantidad", "t")}${S.map(s => enc("tfav", "s:" + s, s, "n")).join("")}</tr></thead><tbody>` +
     filas.map(r => `<tr><td><div class="pfila">${r.img}<div>${r.nombre}${r.acciones}</div></div></td>${r.celdas.map(c => `<td class="${c.cls}">${c.html}${c.sel}</td>`).join("")}</tr>`).join("") + "</tbody>";
+  aplicarAnchos("tfav");
   // Celular: nombre, cantidad y precios con su tienda (de más barato a más caro); al tocar se abre el detalle, uno a la vez
   if (!filas.some(r => r.f.id === abierto)) abierto = null;
   $("mfav").innerHTML = filas.map(r => {
@@ -554,7 +865,7 @@ const nombreBusqueda = q => (norm(q).replace(/[^a-z0-9ñ]+/g, "-").replace(/^-|-
 const filtrosTexto = () => [CAT ? `Categoría: ${NOMBRES_CATEGORIA[CAT]}` : ""].filter(Boolean).join(" · ");
 $("expcat").onclick = () => {
   if (!D) return;
-  const q = $("q").value.trim(), r = filtrar();
+  const q = $("q").value.trim(), r = resultadosCatalogo();
   const nota = `Canasta SV · catálogo del ${fechaLarga(D.actualizado)} · ${q ? `búsqueda «${q}»` : "sin búsqueda"}${filtrosTexto() ? " · " + filtrosTexto() : ""}${$("comp").checked ? " · solo en 2 o más tiendas" : ""} · ${r.length} producto(s). Precios en USD de las tiendas en línea.`;
   descargar(`resultados-catalogo-${nombreBusqueda(q)}-${hoy()}.xlsx`, Exportar.xlsx("Resultados del catálogo", nota, Exportar.tablaCatalogo(r, D.supers, tam, it => NOMBRES_CATEGORIA[it.c] || "")), XLSX);
 };
@@ -630,21 +941,25 @@ $("aenviar").onclick = async () => {
 
 // ---------- Pestañas y eventos ----------
 function pestana(n) {
-  for (const i of [1, 2]) { $("p" + i).hidden = i !== n; $("tab" + i).setAttribute("aria-selected", i === n); $("tab" + i).tabIndex = i === n ? 0 : -1; }
+  for (const i of [1, 2, 3]) { $("p" + i).hidden = i !== n; $("tab" + i).setAttribute("aria-selected", i === n); $("tab" + i).tabIndex = i === n ? 0 : -1; }
   if (n === 1) { render(); pintarVivo(); }
   // Al abrir Mi lista se consultan los productos que no se actualizaron hoy
   if (n === 2) { pintarFav(); actualizarViejos(); }
+  if (n === 3) pintarGrupos();
 }
 $("tab1").onclick = () => pestana(1);
 $("tab2").onclick = () => pestana(2);
+$("tab3").onclick = () => pestana(3);
 document.querySelector(".tabs").onkeydown = e => {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
   e.preventDefault();
-  const actual = [1, 2].find(i => $("tab" + i).getAttribute("aria-selected") === "true");
-  const siguiente = e.key === "Home" ? 1 : e.key === "End" ? 2 : actual === 1 ? 2 : 1;
+  const actual = [1, 2, 3].find(i => $("tab" + i).getAttribute("aria-selected") === "true");
+  const siguiente = e.key === "Home" ? 1 : e.key === "End" ? 3 : e.key === "ArrowRight" ? actual % 3 + 1 : (actual + 1) % 3 + 1;
   pestana(siguiente); $("tab" + siguiente).focus();
 };
-$("q").oninput = $("comp").onchange = $("ord").onchange = () => { limite = 60; render(); };
+$("q").oninput = $("comp").onchange = () => { limite = 60; render(); };
+// Elegir un orden en la lista deja sin efecto el orden por encabezado
+$("ord").onchange = () => { if (TABLAS.tabla?.col) { delete TABLAS.tabla.col; guardarTablas(); } limite = 60; render(); };
 // Categorías: una a la vez; filtra el catálogo y los resultados de las tiendas
 $("cats").onclick = e => {
   const b = e.target.closest("button[data-c]"); if (!b) return;
@@ -658,6 +973,9 @@ $("tabla").onclick = e => {
   if (b) abrirListas({ tipo: "item", x: D.items[+b.dataset.i] });
 };
 $("mcat").onclick = e => $("tabla").onclick(e);
+for (const id of ["tabla", "mcat", "tv", "mvivo"]) $(id).onchange = cambiarSel;
+$("selagregar").onclick = () => { if (SEL.size) abrirListas({ tipo: "varios", xs: [...SEL.values()] }); };
+$("selquitar").onclick = () => { SEL.clear(); pintarSel(); render(); pintarVivo(); };
 // ---------- Código de barras: escanear con la cámara (BarcodeDetector, sin librerías) o escribirlo ----------
 let scanStream = null, scanTimer = null;
 function pararEscaner() {
@@ -710,7 +1028,7 @@ $("scanform").onsubmit = e => {
 
 // Enter o «Buscar en las tiendas»: consulta cada tienda con lo que se escribió
 $("fbuscar").onsubmit = e => { e.preventDefault(); const q = $("q").value.trim(); if (q.length >= 2) vivo(q); else $("q").focus(); };
-$("ordv").onchange = pintarVivo;
+$("ordv").onchange = () => { if (TABLAS.tv?.col) { delete TABLAS.tv.col; guardarTablas(); } pintarVivo(); };
 $("mvivo").onclick = e => $("tv").onclick(e);
 $("vertodos").onclick = () => { verTodos = !verTodos; pintarVivo(); };
 $("infov").onclick = () => panelVivo($("infopanel").hidden);
@@ -900,7 +1218,7 @@ $("guia").oncancel = e => { e.preventDefault(); guiaFin(); };
 $("guia").onclose = () => { if (!$("guia").open) guiaFin(); };
 
 contar();
-pintarFav();
+pintarFav(); $("ng").textContent = GRUPOS.length;
 // «Espere…» al centro (está en index.html) hasta que el catálogo carga o falla
 // no-cache: el navegador pregunta siempre si hay un catálogo más nuevo (si no cambió, la respuesta es corta)
 // El catálogo viene en partes: productos.json (en 2 o más tiendas, lo primero que se ve), «resto» (en una sola tienda, se carga

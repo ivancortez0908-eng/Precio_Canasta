@@ -14,6 +14,7 @@ jobs:
         with: { node-version: 22 }
       - run: node scraper/catalogo.mjs
       - run: node scraper/emparejar.mjs
+      - run: node scraper/historial.mjs   # sin red: agrega los precios que cambiaron a data/historial.json
       - name: Guardar cambios
         run: |
           git config user.name "canasta-bot"
