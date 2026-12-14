@@ -1,3 +1,13 @@
+# Bitácora — 14 de diciembre de 2026 (precio por unidad en rollos)
+
+## Cambios
+- Algunos productos salían sin precio por unidad porque el tamaño solo se leía en peso, volumen o «unidades/uds». En papel higiénico, toallas y servilletas las tiendas escriben «32 Rollos», «6rollos», «24R», «2 Pack» o «48H» (hojas), y eso no se reconocía.
+- `parseTamano` (scraper) y `tamano` (Worker) ahora cuentan, en este orden: rollos (`32 Rollos`, `6rollos`, `24R`) → unidades → paquetes (`2 Pack`, `2Pk`) → hojas (`48H`, `100 Hojas`). «1000 Hojas - 4 Rollos» = 4 rollos. Peso y volumen siguen teniendo prioridad («6 Pack 500 ml» = 500 ml).
+- Worker `VERSION` 2026-12-14. Sin consultas nuevas: la búsqueda en tiendas lo usa desde que se publica el Worker y el catálogo en la próxima actualización programada.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 58 pruebas (nueva: nombres reales del Excel de «papel higiénico», en scraper y Worker con respuestas simuladas).
+
 # Bitácora — 14 de diciembre de 2026 (nombre del grupo al crearlo)
 
 ## Cambios

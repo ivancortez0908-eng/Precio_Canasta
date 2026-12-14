@@ -468,6 +468,23 @@ test('precio por unidad: 4 decimales bajo un centavo y «—» si el catálogo l
   assert.doesNotMatch(ui.el('tabla').innerHTML, /\$0\.000</);
   assert.match(ui.el('mcat').innerHTML, /\$0\.0023 por ud/);
 });
+test('rollos, paquetes y hojas dan precio por unidad (papel higiénico); igual en scraper y Worker', async () => {
+  const { parseTamano } = await import(pathToFileURL(path.join(__dirname, '..', 'scraper', 'normalizar.mjs')).href);
+  const casos = { 'Papel Higiénico Scott Balance - 32 Rollos': '32 ud', 'Papel Higienico Supermax 330H Doble - 6rollos': '6 ud',
+    'Papel Higienico Supermax 1000 Hojas - 4 Rollos': '4 ud', 'Papel Higiénico Scott 2en1 Doble Hoja 24R': '24 ud',
+    'Scott Esencias Elegance Papel Higiénico 32 Rollos / 350 Hojas': '32 ud', 'Papel Higienico Supermax 2 Pack - 330h': '2 ud',
+    'Papel Higiénico Húmedo Scott 48H': '48 ud', 'Papel Higiénico Húmedo Scott - 48 Uds': '48 ud',
+    'Member\'s Selection Papel Higiénico 24 Unidades / 340 Hojas': '24 ud', 'Soporte Papel Higiénico Cromado': 'undefined undefined',
+    'Agua Purificada 6 Pack 500 ml': '500 ml' };
+  for (const [n, esperado] of Object.entries(casos)) { const t = parseTamano(n); assert.equal(`${t?.q} ${t?.u}`, esperado, n); }
+  const vtex = (id, nombre) => ({ productId: id, productName: nombre, brand: '', link: 'https://t.test/' + id, items: [{ sellers: [{ commertialOffer: { Price: 6, AvailableQuantity: 1 } }] }] });
+  const w = await worker({ 'walmart.com.sv/api': Object.keys(casos).map((n, i) => vtex(String(i), n)) });
+  const d = await w.consultar('prueba rollos');
+  const ws = d.resultados.filter(r => r.tienda === 'Walmart');
+  assert.equal(ws.length, Object.keys(casos).length);
+  for (const x of ws) assert.equal(`${x.q ?? undefined} ${x.u ?? undefined}`, casos[x.nombre], x.nombre);
+  assert.equal(ws.find(x => x.nombre.endsWith('32 Rollos')).pu, 0.188);
+});
 test('onzas: «fl oz» y «onzas líquidas» son ml; «oz» y «onzas» solas son peso; igual en scraper y Worker', async () => {
   const { parseTamano } = await import(pathToFileURL(path.join(__dirname, '..', 'scraper', 'normalizar.mjs')).href);
   const casos = { 'Gaseosa Coca Cola Lata 12 fl oz': '355 ml', 'Jugo Del Valle 16 onzas líquidas': '473 ml', 'Locion Nivea 13.5 fl. oz': '399 ml',

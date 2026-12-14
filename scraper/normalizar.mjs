@@ -4,6 +4,11 @@ export const norm = s => (s || "").toLowerCase().normalize("NFD").replace(/[\u03
 const RE = /(?<![\d.,])(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|kilos?|grs?|gramos?|g|lbs?|libras?|floz|onzas?|oz|ml|lts?|litros?|l|gal(?:on(?:es)?)?)(?![a-z])/i;
 const RE_UD = /(\d+)\s*(unidades|und|uds?|pzas?|piezas)(?![a-z])/i;
 
+// Papel higiénico, toallas, servilletas: «24 Rollos», «6rollos», «24R» cuentan rollos; «2 Pack», paquetes;
+// «48H» o «100 Hojas», hojas (solo si no dice rollos, unidades ni paquetes: «1000 Hojas - 4 Rollos» = 4 rollos)
+const RE_ROLLO = /(\d+)(?:\s*rollos?|r)(?![a-z])/i;
+const RE_PACK = /(\d+)\s*(?:pack|pk)(?![a-z])/i;
+const RE_HOJAS = /(\d+)(?:\s*hojas|h)(?![a-z])/i;
 function conv(v, u) {
   u = u.toLowerCase();
   if (/^(kg|kilos?)$/.test(u)) return v > 60 ? { q: v, u: "g" } : { q: v * 1000, u: "g" };   // "802 kg" en un quitamanchas es 802 g
@@ -42,8 +47,8 @@ export function parseTamano(nombre) {
   }
   if (/\bgalon\b/i.test(t)) return { q: 3785, u: "ml" };
   if (/docena/i.test(t)) return { q: 12, u: "ud" };
-  const ud = t.match(RE_UD);
-  return ud ? { q: +ud[1], u: "ud" } : null;
+  const ud = t.match(RE_ROLLO) || t.match(RE_UD) || t.match(RE_PACK) || t.match(RE_HOJAS);
+  return ud && +ud[1] > 0 ? { q: +ud[1], u: "ud" } : null;
 }
 
 // Precio por libra / litro / unidad, para comparar presentaciones distintas
@@ -59,7 +64,7 @@ const VACIAS = new Set("de la el los las con en y para por del al un una bolsa c
 export function claveNombre(it) {
   if (!it.q) return null;
   const marca = norm(it.marca).replace(/[^a-z0-9]/g, "");
-  const sinTam = norm(limpiaTam(it.nombre)).replace(RE, " ").replace(RE_UD, " ").replace(/docena/g, " ");
+  const sinTam = norm(limpiaTam(it.nombre)).replace(RE, " ").replace(RE_ROLLO, " ").replace(RE_UD, " ").replace(/docena/g, " ");
   const toks = [...new Set(sinTam.replace(/[^a-z0-9ñ ]/g, " ").split(/\s+/)
     .filter(w => w && !VACIAS.has(w) && w !== marca && !(marca && marca.includes(w) && w.length > 2)))].sort();
   if (!marca && toks.length < 3) return null; // muy poco para asegurar equivalencia
