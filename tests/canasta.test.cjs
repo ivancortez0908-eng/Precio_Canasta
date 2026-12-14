@@ -768,3 +768,13 @@ test('aportes: mismo ID en las tiendas VTEX, lo descartado y lo ya enviado no se
   ui = interfaz({ guardados: [pan] }); await terminar();
   assert.equal(ui.run('aportesPendientes().length'), 1);
 });
+test('tablas: ordenar por encabezado deja los vacíos al final y el 2.º clic invierte el orden', () => {
+  const ui = interfaz();
+  const filas = '[{ n: "b", p: 2 }, { n: "A", p: null }, { n: "c", p: 5 }, { n: "á", p: 1 }]';
+  ui.run('TABLAS.prueba = { col: "p", anchos: {} }');
+  assert.deepEqual(JSON.parse(ui.run(`JSON.stringify(ordenarTabla("prueba", ${filas}, (r, c) => r[c]).map(r => r.n))`)), ['c', 'b', 'á', 'A']);   // números: mayor a menor
+  ui.run('TABLAS.prueba.inv = true');
+  assert.deepEqual(JSON.parse(ui.run(`JSON.stringify(ordenarTabla("prueba", ${filas}, (r, c) => r[c]).map(r => r.n))`)), ['á', 'b', 'c', 'A']);   // al revés, vacío al final
+  ui.run('TABLAS.prueba = { col: "n", anchos: {} }');
+  assert.deepEqual(JSON.parse(ui.run(`JSON.stringify(ordenarTabla("prueba", ${filas}, (r, c) => r[c]).map(r => r.n))`)), ['A', 'á', 'b', 'c']);   // textos: A-Z
+});

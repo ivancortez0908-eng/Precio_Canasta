@@ -53,17 +53,27 @@ button.pri{background:var(--marca);color:#fff}button.pri:hover{background:var(--
 :focus-visible{outline:3px solid var(--marca);outline-offset:2px}
 /* tablas con encabezado y primera columna fijos */
 .wrap{background:var(--surf);border-radius:8px;box-shadow:var(--sh);overflow:auto;max-height:calc(100vh - 120px)}
-table{border-collapse:separate;border-spacing:0;width:100%;min-width:620px}
-th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surf)}
+/* compactas: no se estiran a todo el ancho; los números van centrados con su encabezado */
+table{border-collapse:separate;border-spacing:0;width:auto;min-width:0}
+th,td{padding:7px 10px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surf)}
 th{position:sticky;top:0;z-index:2;font-size:.85rem;color:var(--mute);font-weight:600}
 th:first-child,td:first-child{position:sticky;left:0;z-index:1;text-align:left;white-space:normal;min-width:200px}
 th:first-child{z-index:3}
+td:first-child{max-width:380px}
+/* encabezado ordenable (clic) y borde para ajustar el ancho (arrastrar; doble clic = automático) */
+th .ordbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:inherit;color:inherit;border-radius:4px}
+th .ordbtn:hover{color:var(--ink)}th .ordbtn:focus-visible{outline:3px solid var(--marca);outline-offset:2px}
+th[aria-sort=ascending] .ordbtn,th[aria-sort=descending] .ordbtn{color:var(--ink)}
+th .flecha{font-size:.7rem;color:var(--mute);min-width:.8em}th[aria-sort=ascending] .flecha,th[aria-sort=descending] .flecha{color:var(--marca)}
+th .asa{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;z-index:4;touch-action:none}
+th .asa:hover,body.ajustando th .asa{background:linear-gradient(to right,transparent 3px,var(--borde) 3px,var(--borde) 5px,transparent 5px)}
+body.ajustando{cursor:col-resize;user-select:none}
 tr:last-child td{border-bottom:0}
 td.best{background:var(--best);color:var(--bestInk);font-weight:700}
 td.na{color:var(--mute);font-size:.85rem}
 td a{color:inherit}
 td small{color:var(--mute);display:block;font-weight:400}
-td small.f{font-size:.72rem;white-space:normal;max-width:220px;margin-left:auto}
+td small.f{font-size:.72rem;white-space:normal;max-width:220px;margin:0 auto}
 td.best small{color:var(--bestInk)}
 td .marca{font-weight:600;color:var(--marca)}
 .tag{display:inline-block;font-size:.75rem;padding:0 8px;border-radius:999px;background:var(--btn);color:var(--mute);margin-left:4px}
@@ -90,7 +100,7 @@ td .marca{font-weight:600;color:var(--marca)}
 .opciones label{display:grid;gap:2px;white-space:normal}.opciones select{max-width:230px;font-size:.8rem;padding:4px 8px;margin-top:4px}
 td small.consulta{white-space:normal;font-size:.8rem}
 td small.promo{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:var(--btn);color:var(--ink);font-weight:600;white-space:normal}td small.promo.si{background:#f7b928;color:#000}td small.antes{text-decoration:line-through}.filafav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.retry{margin-top:6px;font-size:.8rem;padding:4px 10px}
-td small.product-source{font-size:.72rem;white-space:normal;max-width:220px;margin-left:auto}
+td small.product-source{font-size:.72rem;white-space:normal;max-width:220px;margin:0 auto}
 button:disabled{opacity:.6;cursor:default}
 details{margin-top:4px;font-size:.85rem;color:var(--mute)}details summary{cursor:pointer;padding:3px 0}/* zona táctil ≥ 24 px */details p{margin:4px 0;white-space:normal}
 /* semáforo de la compra */
@@ -349,9 +359,9 @@ a.chip{text-decoration:none}
 <section id="imprimir" aria-hidden="true"></section>
 
 <!-- ?v= obliga al navegador a descargar los archivos nuevos junto con esta página: súbelo al cambiar cualquiera de ellos -->
-<script src="config.js?v=2026-11-17"></script>
-<script src="comparador.js?v=2026-11-17"></script>
-<script src="exportar.js?v=2026-11-17"></script>
-<script src="app.js?v=2026-11-17"></script>
+<script src="config.js?v=2026-12-14-a"></script>
+<script src="comparador.js?v=2026-12-14-a"></script>
+<script src="exportar.js?v=2026-12-14-a"></script>
+<script src="app.js?v=2026-12-14-a"></script>
 </body>
 </html>
