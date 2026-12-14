@@ -631,14 +631,19 @@ function abrirGrupo(xs) {
   porAgrupar = xs;
   const n = xs.reduce((a, o) => a + variantesDe(o).length, 0);
   $("dgprod").textContent = `${xs.length} producto(s) seleccionado(s)${n > xs.length ? ` (${n} precios por tienda)` : ""}. Elige un grupo o crea uno nuevo.`;
-  $("dgopts").innerHTML = GRUPOS.map(g => `<label><input type="radio" name="dgr" value="${esc(g.id)}"${g === GACTIVO ? " checked" : ""}><span>${esc(g.nombre)} <small>(${g.items.length})</small></span></label>`).join("") +
-    `<label><input type="radio" name="dgr" value=""${GRUPOS.length ? "" : " checked"}><span>Grupo nuevo</span></label>`;
+  // «Grupo nuevo» va primero y elegido: el nombre se escribe de una vez, en el mismo cuadro
+  $("dgopts").innerHTML = `<label><input type="radio" name="dgr" value="" checked><span>Grupo nuevo</span></label>` +
+    GRUPOS.map(g => `<label><input type="radio" name="dgr" value="${esc(g.id)}"><span>Agregar a «${esc(g.nombre)}» <small>(${g.items.length})</small></span></label>`).join("");
   $("dgnombre").value = nombreSugerido(xs);
+  mostrarNombreGrupo();
   const d = $("dgrupo");
   if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute("open", "");
+  $("dgnombre").focus?.(); $("dgnombre").select?.();
 }
+function mostrarNombreGrupo() { $("dgnuevo").hidden = !nuevoElegido(); $("dgguardar").textContent = nuevoElegido() ? "Crear grupo" : "Agregar al grupo"; }
+$("dgopts").onchange = () => { mostrarNombreGrupo(); if (nuevoElegido()) { $("dgnombre").focus?.(); $("dgnombre").select?.(); } };
+$("dgnombre").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("dgguardar").onclick(); } };
 const nuevoElegido = () => ($("dgopts").querySelector?.("input:checked")?.value || "") === "";
-$("dgnombre").oninput = () => { const r = [...($("dgopts").querySelectorAll?.("input") || [])].find(x => x.value === ""); if (r) r.checked = true; };
 $("dgcancelar").onclick = () => { porAgrupar = null; $("dgrupo").close?.(); };
 $("dgrupo").onclose = () => { porAgrupar = null; };
 $("dgguardar").onclick = () => {
@@ -662,10 +667,11 @@ $("dgguardar").onclick = () => {
 function pintarGrupos() {
   $("ng").textContent = GRUPOS.length;
   $("gsel").innerHTML = GRUPOS.map(g => `<option value="${esc(g.id)}"${g === GACTIVO ? " selected" : ""}>${esc(g.nombre)} (${g.items.length})</option>`).join("");
-  $("gsel").disabled = $("gmenu").disabled = !GRUPOS.length;
+  $("gsel").disabled = !GRUPOS.length;
+  $("grenombrar").hidden = $("gborrar").hidden = !GRUPOS.length;
   const g = GACTIVO, vs = g ? [...g.items] : [];
   $("gres").hidden = !vs.length;
-  if (!g) { $("gmsg").textContent = "Aún no tienes grupos. En Buscar, marca la casilla de las variantes de un producto (de cualquier marca) y toca «Agrupar variantes»."; $("tgrupo").innerHTML = $("mgrupo").innerHTML = ""; return; }
+  if (!g) { $("gmsg").textContent = "Aún no tienes grupos. En Buscar, marca la casilla de las variantes de un producto (de cualquier marca), toca «Agrupar variantes» y escribe el nombre del grupo. También puedes crearlo vacío con «⋯ › Nuevo grupo»."; $("tgrupo").innerHTML = $("mgrupo").innerHTML = ""; return; }
   $("gmsg").textContent = vs.length ? `${vs.length} variante(s) en «${g.nombre}».` : `«${g.nombre}» está vacío. Agrega variantes desde Buscar.`;
   // El precio por unidad solo se compara entre variantes con la misma unidad (la más común del grupo)
   const cuenta = {}; vs.forEach(v => { if (v.pu > 0) cuenta[v.pl] = (cuenta[v.pl] || 0) + 1; });
@@ -703,6 +709,13 @@ const menuGrupo = abrir => { $("gacciones").hidden = !abrir; $("gmenu").setAttri
 $("gmenu").onclick = () => menuGrupo($("gacciones").hidden);
 $("gacciones").onkeydown = e => { if (e.key === "Escape") { menuGrupo(false); $("gmenu").focus(); } };
 document.addEventListener?.("click", e => { if (!$("gacciones").hidden && !e.target.closest?.("#gmenu, #gacciones")) menuGrupo(false); });
+$("gnuevo").onclick = () => {
+  menuGrupo(false);
+  const n = prompt("Nombre del grupo nuevo:");
+  if (!n || !n.trim()) return;
+  GACTIVO = { id: "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nombre: n.trim().slice(0, 40), items: [] };
+  GRUPOS.push(GACTIVO); guardarGrupos(); pintarGrupos();
+};
 $("grenombrar").onclick = () => { menuGrupo(false); const n = GACTIVO && prompt("Nuevo nombre del grupo:", GACTIVO.nombre); if (n && n.trim()) { GACTIVO.nombre = n.trim().slice(0, 40); guardarGrupos(); pintarGrupos(); } };
 $("gborrar").onclick = () => {
   menuGrupo(false);
