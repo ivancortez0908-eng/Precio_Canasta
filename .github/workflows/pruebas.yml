@@ -1,0 +1,34 @@
+name: Pruebas
+# Corre las pruebas en cada PR y en cada cambio de código en main, para que nada roto llegue al sitio.
+# Ignora los cambios que solo tocan data/ (los commits automáticos de «Actualizar precios»).
+on:
+  pull_request:
+    paths-ignore: ["data/**", "**.md"]
+  push:
+    branches: [main]
+    paths-ignore: ["data/**", "**.md"]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Sintaxis
+        run: |
+          for f in app.js comparador.js exportar.js config.js worker/worker.js scraper/*.mjs; do node --check "$f"; done
+      - name: Reglas y flujo de favoritos
+        run: node --test tests/canasta.test.cjs
+      - name: Instalar Playwright y Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Interfaz en Chromium (escritorio y móvil)
+        run: node tests/interfaz.cjs

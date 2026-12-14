@@ -24,8 +24,8 @@ header.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:
 .guiabtn:hover{background:var(--best)}.guiabtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.corta{display:none}
 .tabs{flex:1;display:flex;justify-content:center;gap:4px;height:100%}
 main{margin:16px 0;padding:0 16px 60px;display:grid;gap:12px}/* usa todo el ancho: las tablas con muchas tiendas lo aprovechan */
-#p1,#p2,.seccion{display:grid;gap:12px}
-main>*,#p1>*,#p2>*,.seccion>*{min-width:0}/* las tablas anchas se desplazan dentro de .wrap sin ensanchar la página */
+#p1,#p2,#p3,.seccion{display:grid;gap:12px}
+main>*,#p1>*,#p2>*,#p3>*,.seccion>*{min-width:0}/* las tablas anchas se desplazan dentro de .wrap sin ensanchar la página */
 .intro{margin:4px 4px 0}
 .msg{color:var(--mute);margin:0 4px}.warn{color:var(--warn)!important}
 /* tarjetas */
@@ -49,21 +49,33 @@ button.pri{background:var(--marca);color:#fff}button.pri:hover{background:var(--
 .subbarra{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:4px 4px 0}.subbarra h2{flex:1;margin:0;font-size:1rem;font-weight:600;min-width:200px}
 /* filtros compactos de una sección: casilla y orden como etiquetas redondas */
 .subbarra select,.subbarra label.chk{padding:5px 12px;border:1px solid var(--borde);border-radius:999px;background:var(--surf);font-size:.88rem}.subbarra select{width:auto;padding-right:8px}
+/* descargar los resultados: etiqueta redonda como los filtros de la sección */
+.subbarra .expbtn{padding:5px 12px;border:1px solid var(--borde);border-radius:999px;background:var(--surf);font-size:.88rem;font-weight:600;color:var(--marca)}.subbarra .expbtn:hover{background:var(--btn)}
 .subbarra label.chk{gap:6px;cursor:pointer;white-space:nowrap}.subbarra label.chk input{margin:0;accent-color:var(--marca)}
 :focus-visible{outline:3px solid var(--marca);outline-offset:2px}
 /* tablas con encabezado y primera columna fijos */
 .wrap{background:var(--surf);border-radius:8px;box-shadow:var(--sh);overflow:auto;max-height:calc(100vh - 120px)}
-table{border-collapse:separate;border-spacing:0;width:100%;min-width:620px}
-th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surf)}
+/* compactas: no se estiran a todo el ancho; los números van centrados con su encabezado */
+table{border-collapse:separate;border-spacing:0;width:auto;min-width:0}
+th,td{padding:7px 10px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surf)}
 th{position:sticky;top:0;z-index:2;font-size:.85rem;color:var(--mute);font-weight:600}
 th:first-child,td:first-child{position:sticky;left:0;z-index:1;text-align:left;white-space:normal;min-width:200px}
 th:first-child{z-index:3}
+td:first-child{max-width:380px}
+/* encabezado ordenable (clic) y borde para ajustar el ancho (arrastrar; doble clic = automático) */
+th .ordbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:inherit;color:inherit;border-radius:4px}
+th .ordbtn:hover{color:var(--ink)}th .ordbtn:focus-visible{outline:3px solid var(--marca);outline-offset:2px}
+th[aria-sort=ascending] .ordbtn,th[aria-sort=descending] .ordbtn{color:var(--ink)}
+th .flecha{font-size:.7rem;color:var(--mute);min-width:.8em}th[aria-sort=ascending] .flecha,th[aria-sort=descending] .flecha{color:var(--marca)}
+th .asa{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;z-index:4;touch-action:none}
+th .asa:hover,body.ajustando th .asa{background:linear-gradient(to right,transparent 3px,var(--borde) 3px,var(--borde) 5px,transparent 5px)}
+body.ajustando{cursor:col-resize;user-select:none}
 tr:last-child td{border-bottom:0}
 td.best{background:var(--best);color:var(--bestInk);font-weight:700}
 td.na{color:var(--mute);font-size:.85rem}
 td a{color:inherit}
 td small{color:var(--mute);display:block;font-weight:400}
-td small.f{font-size:.72rem;white-space:normal;max-width:220px;margin-left:auto}
+td small.f{font-size:.72rem;white-space:normal;max-width:220px;margin:0 auto}
 td.best small{color:var(--bestInk)}
 td .marca{font-weight:600;color:var(--marca)}
 .tag{display:inline-block;font-size:.75rem;padding:0 8px;border-radius:999px;background:var(--btn);color:var(--mute);margin-left:4px}
@@ -78,6 +90,12 @@ td .marca{font-weight:600;color:var(--marca)}
 .mfila.confoto,.mcab.confoto{grid-template-columns:auto 1fr auto}.mfila.confoto .foto,.mcab.confoto .foto{width:52px;height:52px}
 .cat{display:inline-block;font-size:.75rem;padding:0 8px;border-radius:999px;background:var(--cf);color:var(--ct);margin-left:4px;font-weight:600}
 .cats{display:flex;flex-wrap:wrap;gap:6px;margin:6px 4px 10px}
+/* filtros dentro de los resultados: tipo + palabra + «Agregar filtro» y una etiqueta por filtro (✕ la quita) */
+.cfiltros{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 4px 10px}
+.cfiltros select,.cfiltros input{padding:5px 12px;border:1px solid var(--borde);border-radius:999px;background:var(--surf);font-size:.88rem;width:auto}.cfiltros input{flex:0 1 240px;min-width:0}
+.cfiltros>button{padding:5px 12px;border-radius:999px;font-size:.88rem}
+.fchips{display:contents}.fchip{padding:4px 10px;border-radius:999px;border:1px solid var(--marca);background:var(--best);color:var(--bestInk);font-size:.85rem;font-weight:600}
+.fchip.no{border-color:var(--warn);background:var(--surf);color:var(--warn)}.fchip.todos{border-color:var(--borde);background:var(--btn);color:var(--ink);font-weight:400}
 .cats button{min-height:32px;padding:4px 12px;border:1px solid transparent;border-radius:999px;background:var(--cf,var(--surf));color:var(--ct,var(--ink));font-weight:600;font-size:.85rem;white-space:nowrap}
 .cats button[data-c=""]{border-color:var(--borde)}.cats button:hover{filter:brightness(.96)}
 .cats button[aria-pressed=true]{border:2px solid var(--ct,var(--marca));padding:3px 11px;box-shadow:var(--sh)}
@@ -90,8 +108,20 @@ td .marca{font-weight:600;color:var(--marca)}
 .opciones label{display:grid;gap:2px;white-space:normal}.opciones select{max-width:230px;font-size:.8rem;padding:4px 8px;margin-top:4px}
 td small.consulta{white-space:normal;font-size:.8rem}
 td small.promo{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:var(--btn);color:var(--ink);font-weight:600;white-space:normal}td small.promo.si{background:#f7b928;color:#000}td small.antes{text-decoration:line-through}.filafav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.retry{margin-top:6px;font-size:.8rem;padding:4px 10px}
-td small.product-source{font-size:.72rem;white-space:normal;max-width:220px;margin-left:auto}
+td small.product-source{font-size:.72rem;white-space:normal;max-width:220px;margin:0 auto}
 button:disabled{opacity:.6;cursor:default}
+/* precio en el tiempo: una línea por tienda con su gráfica en escalones */
+details.hist p.hfila{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}details.hist .linea{flex:none}details.hist .linea path{fill:none;stroke:var(--marca);stroke-width:2;stroke-linejoin:round}
+/* selección de varios productos: casilla junto al nombre y barra fija abajo con «Agregar a una lista» */
+input.sel{width:18px;height:18px;margin:3px 0 0;flex:none;accent-color:var(--marca);cursor:pointer}
+.thsel{display:inline-flex;align-items:center;gap:8px}.thsel input.sel{margin:0}
+tr.elegida td{background:var(--best)}tr.elegida td.best{box-shadow:inset 0 0 0 2px var(--marca)}
+.macc{display:flex;align-items:center;gap:2px}.macc input.sel{width:22px;height:22px;margin:0 6px}
+.selbar{position:sticky;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding:10px 14px;background:var(--surf);border:2px solid var(--marca);border-radius:8px;box-shadow:var(--sh)}
+.selbar #selnum{margin-right:auto;font-weight:600}
+/* grupos de variantes: cuadro para elegir o crear el grupo y resumen de lo más barato */
+.dgnuevo{display:grid;gap:4px;margin-top:8px;font-size:.9rem;color:var(--mute)}.dgnuevo input{font:inherit;padding:8px 12px;border:1px solid var(--borde);border-radius:6px;background:var(--surf);color:var(--ink)}
+#gresumen p{margin:4px 0}#gresumen .gmejor{font-size:1.05rem}
 details{margin-top:4px;font-size:.85rem;color:var(--mute)}details summary{cursor:pointer;padding:3px 0}/* zona táctil ≥ 24 px */details p{margin:4px 0;white-space:normal}
 /* semáforo de la compra */
 .totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:12px}
@@ -191,6 +221,7 @@ a.chip{text-decoration:none}
 .mtienda.best{background:var(--best);color:var(--bestInk)}.mtienda.best small{color:var(--bestInk)}.mtienda.na{color:var(--mute);font-size:.85rem}
 .mtienda a{color:inherit;font-weight:700}.mtienda small.promo{display:inline-block}.mtienda small.f,.mtienda small.product-source{font-size:.72rem}
 @media (max-width:700px){
+  .cfiltros select,.cfiltros input,.cfiltros>button,.fchip{min-height:44px;font-size:16px}.cfiltros{flex-wrap:wrap}.cfiltros select{width:auto;flex:none;padding:5px 6px 5px 10px}.cfiltros input{flex:1 1 0;width:0;min-width:80px}.cfiltros>button{flex:none}
   .cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:4px 0 10px;padding:2px}.cats::-webkit-scrollbar{display:none}.cats button{min-height:44px;font-size:.95rem}
   .sp{min-width:0;margin-left:auto}.corta{display:inline}.guiabtn{min-height:44px}header.top{height:52px}.brand{font-size:1.15rem}.logo{width:34px;height:34px}
   /* pestañas abajo, al alcance del pulgar */
@@ -199,14 +230,15 @@ a.chip{text-decoration:none}
   .tabs button[aria-selected=true]{border-top-color:var(--marca)}.tabs button:hover{background:none}/* en pantallas táctiles el :hover se queda pegado */
   .tabs button{position:relative}.tabs button .badge{position:absolute;top:5px;left:calc(50% + 6px);font-size:.7rem}
   body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
-  .subbarra>h2,.subbarra .titulo{min-width:100%}.subbarra .titulo h2{min-width:0}.infobtn{flex:none;width:44px;height:44px;border-width:10px}.subbarra select,.subbarra label.chk{min-height:44px}.subbarra select{max-width:100%}
+  .selbar{bottom:calc(68px + env(safe-area-inset-bottom))}.selbar button{min-height:44px}
+  .subbarra>h2,.subbarra .titulo{min-width:100%}.subbarra .titulo h2{min-width:0}.infobtn{flex:none;width:44px;height:44px;border-width:10px}.subbarra select,.subbarra label.chk,.subbarra .expbtn{min-height:44px}.subbarra select{max-width:100%}
   #fbuscar{flex-wrap:nowrap}#fbuscar input{min-width:0}.scanbtn{flex:none;width:44px;padding:0}
   /* zonas táctiles de 44 px en celular */
   main button,main select,main input[type=search],.qty,dialog button,.ayuda button{min-height:44px}
   .mfila .star{min-width:44px;min-height:44px}details summary{padding:12px 0;line-height:20px}
   .chip{padding:5px 10px}header.top{padding:0 10px}
   /* celular compacto */
-  main{margin-top:10px;gap:8px}.intro{display:none}#p1,#p2,.seccion{gap:8px}
+  main{margin-top:10px;gap:8px}.intro{display:none}#p1,#p2,#p3,.seccion{gap:8px}
   .controls{padding:8px 10px;gap:6px}.controls button{padding:6px 9px;font-size:.8rem}
   .larga{display:none}
   .listas{flex-wrap:nowrap}.listas label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -229,6 +261,7 @@ a.chip{text-decoration:none}
   <nav class="tabs" role="tablist">
     <button id="tab1" role="tab" aria-selected="true" aria-controls="p1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Buscar</span></button>
     <button id="tab2" role="tab" aria-selected="false" aria-controls="p2" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18l-2 10H5z"/><path d="M8 10l4-6 4 6"/></svg><span>Mi lista</span> <span id="nf" class="badge">0</span></button>
+    <button id="tab3" role="tab" aria-selected="false" aria-controls="p3" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="8" y="13" width="8" height="7" rx="1.5"/></svg><span>Grupos</span> <span id="ng" class="badge">0</span></button>
   </nav>
   <span class="sp"><button id="guiabtn" class="guiabtn" aria-label="Cómo funciona"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/></svg><span class="larga">Cómo funciona</span><span class="corta">Guía</span></button></span>
 </header>
@@ -242,12 +275,19 @@ a.chip{text-decoration:none}
     </form>
     <p class="msg" id="fecha"></p>
     <div class="cats" id="cats" role="group" aria-label="Filtrar por categoría" hidden></div>
+    <form class="cfiltros" id="ffiltro" role="search" aria-label="Filtrar dentro de los resultados" hidden>
+      <select id="ftipo" aria-label="Tipo de filtro"><option value="si">Contiene</option><option value="no">No contiene</option></select>
+      <input id="ftexto" maxlength="40" autocomplete="off" placeholder="Palabra: light, entera…" aria-label="Palabra para filtrar los resultados">
+      <button type="submit">Agregar<span class="larga"> filtro</span></button>
+      <span class="fchips" id="fchips" aria-live="polite"></span>
+    </form>
     <section class="seccion" id="secvivo" hidden>
       <div class="subbarra"><div class="titulo"><h2>En las tiendas ahora</h2><button id="infov" class="infobtn" aria-expanded="false" aria-controls="infopanel" aria-label="Detalles de la búsqueda">!</button></div>
         <select id="ordv" aria-label="Ordenar resultados de las tiendas">
           <option value="pu">Más barato por unidad</option>
           <option value="precio">Precio más bajo</option>
         </select>
+        <button type="button" id="expvivo" class="expbtn" aria-label="Descargar Excel de los resultados de las tiendas"><span class="larga">Descargar </span>Excel</button>
       </div>
       <p class="msg" id="estvb" aria-live="polite" hidden></p>
       <div class="infopanel" id="infopanel" hidden>
@@ -265,13 +305,20 @@ a.chip{text-decoration:none}
           <option value="dif" selected>Mayor diferencia</option>
           <option value="pu">Precio por unidad</option>
           <option value="n">Nombre (A-Z)</option>
-        </select></div>
+        </select>
+        <button type="button" id="expcat" class="expbtn" aria-label="Descargar Excel de los resultados del catálogo"><span class="larga">Descargar </span>Excel</button></div>
       </div>
       <p class="msg" id="count" aria-live="polite"></p>
       <div class="wrap solo-escritorio"><table id="tabla"></table></div>
       <div class="mlista" id="mcat"></div>
       <button id="mas" hidden>Mostrar más</button>
     </section>
+    <div class="selbar" id="selbar" role="region" aria-label="Productos seleccionados" hidden>
+      <span id="selnum" aria-live="polite"></span>
+      <button type="button" id="selquitar">Quitar<span class="larga"> selección</span></button>
+      <button type="button" id="selagregar">Agregar<span class="larga"> a una lista</span></button>
+      <button type="button" id="selagrupar" class="pri">Agrupar<span class="larga"> variantes</span></button>
+    </div>
   </div>
   <div id="p2" role="tabpanel" aria-labelledby="tab2" hidden>
     <div class="controls listas">
@@ -301,6 +348,23 @@ a.chip{text-decoration:none}
       <p class="msg" id="favmix"></p>
     </section>
   </div>
+  <div id="p3" role="tabpanel" aria-labelledby="tab3" hidden>
+    <div class="controls listas">
+      <label for="gsel">Grupo</label>
+      <select id="gsel"></select>
+      <div class="menu">
+        <button id="gmenu" class="menubtn" aria-haspopup="menu" aria-expanded="false" aria-controls="gacciones" aria-label="Más opciones del grupo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+        <div id="gacciones" class="menu-lista" role="menu" aria-labelledby="gmenu" hidden>
+          <div class="grupo" role="group"><button role="menuitem" id="grenombrar">Renombrar grupo</button></div>
+          <div class="grupo" role="group"><button role="menuitem" id="gborrar" class="rm">Eliminar grupo</button></div>
+        </div>
+      </div>
+    </div>
+    <p class="msg" id="gmsg" aria-live="polite"></p>
+    <section class="cart" id="gres" hidden><h2>Lo más barato del grupo</h2><div id="gresumen"></div></section>
+    <div class="wrap solo-escritorio"><table id="tgrupo"></table></div>
+    <div class="mlista" id="mgrupo"></div>
+  </div>
 </main>
 <section id="ayuda" class="ayuda" hidden aria-live="polite">
   <h3>¿Nos ayudas con las comparaciones que cambiaste?</h3>
@@ -328,6 +392,13 @@ a.chip{text-decoration:none}
   </form>
   <div class="acc dlacc"><button id="dlcancelar" type="button">Cancelar</button><button id="dlguardar" type="button" class="pri">Guardar</button></div>
 </dialog>
+<dialog id="dgrupo" aria-labelledby="dgtit">
+  <h2 id="dgtit">Agrupar variantes</h2>
+  <p class="msg" id="dgprod"></p>
+  <div class="dlopts" id="dgopts" role="radiogroup" aria-label="Grupo"></div>
+  <label class="dgnuevo">Nombre del grupo nuevo<input id="dgnombre" maxlength="40" autocomplete="off"></label>
+  <div class="acc dlacc"><button id="dgcancelar" type="button">Cancelar</button><button id="dgguardar" type="button" class="pri">Guardar</button></div>
+</dialog>
 <dialog id="dscan" aria-labelledby="scantit">
   <h2 id="scantit">Escanear código de barras</h2>
   <div class="scancaja" id="scancaja"><video id="scanvideo" playsinline muted></video><span class="scanlinea" aria-hidden="true"></span></div>
@@ -351,9 +422,9 @@ a.chip{text-decoration:none}
 <section id="imprimir" aria-hidden="true"></section>
 
 <!-- ?v= obliga al navegador a descargar los archivos nuevos junto con esta página: súbelo al cambiar cualquiera de ellos -->
-<script src="config.js?v=2026-12-14-f"></script>
-<script src="comparador.js?v=2026-12-14-f"></script>
-<script src="exportar.js?v=2026-12-14-f"></script>
-<script src="app.js?v=2026-12-14-f"></script>
+<script src="config.js?v=2026-12-14-l"></script>
+<script src="comparador.js?v=2026-12-14-l"></script>
+<script src="exportar.js?v=2026-12-14-l"></script>
+<script src="app.js?v=2026-12-14-l"></script>
 </body>
 </html>

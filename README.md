@@ -5,7 +5,8 @@ Comparador de precios de supermercados de El Salvador. Descarga el catálogo com
 ## Cómo funciona
 1. `scraper/catalogo.mjs` descarga todo el catálogo de cada tienda activa a `data/catalogo/<tienda>.json` (la base de productos).
 2. `scraper/emparejar.mjs` agrupa los productos equivalentes entre tiendas y genera `data/productos.json`, que lee la página.
-3. Una GitHub Action ejecuta ambos pasos lunes y jueves (o a mano en **Actions → Actualizar precios → Run workflow**).
+3. `scraper/historial.mjs` guarda en `data/historial.json` los precios que cambiaron (sin consultar las tiendas).
+4. Una GitHub Action ejecuta los tres pasos lunes y jueves (o a mano en **Actions → Actualizar precios → Run workflow**).
 
 ## Cómo se decide que dos productos son iguales
 1. **Código de barras (EAN):** la señal más confiable. Solo se usa si su dígito de control es correcto y tiene al menos 8 cifras significativas (los códigos internos cortos de productos a granel no se usan).
@@ -33,6 +34,8 @@ Para ampliar la cobertura, agrega términos a `scraper/canasta.json`. Revisa té
 ## Listas de favoritos
 Marca la ☆ en un producto del catálogo o de la búsqueda en vivo: se abre **Guardar en una lista**, donde marcas en qué listas va o creas una nueva y confirmas con **Guardar** (**Cancelar** cierra sin cambiar nada). Un producto puede estar en varias listas y cada una guarda su propia cantidad y sus elecciones.
 
+**Varios a la vez:** marca la casilla junto a cada producto (o la del encabezado para todos los que se ven) y usa **Agregar a una lista** en la barra de abajo. Puedes elegir varias listas o crear una nueva. Lo que ya estaba no se repite, y los precios de las demás tiendas se consultan uno por uno.
+
 En la pestaña **Favoritos** eliges la lista que quieres ver y puedes crear otra, renombrarla o eliminarla. Para cada producto la página lo busca en todas las tiendas (usa el Worker de la búsqueda en vivo) y arma el comparativo: precio por tienda, cantidad (1 a 99) y total de la compra en cada tienda.
 - Solo se asigna un producto automáticamente si coinciden marca, nombre/variante y presentación, y hay una sola opción en esa tienda. Si hay varias o ninguna segura, la celda ofrece **Elegir coincidencia**; con **Cambiar producto** eliges otra presentación o indicas que **no está en esta tienda** (ya no se vuelve a llenar sola).
 - Si guardaste el producto desde una búsqueda por código de barras (o el producto del catálogo tiene código), al actualizar se consulta primero por código: las tiendas con una **equivalencia aprobada** (por ejemplo Superea o Selectos, que no publican códigos) se llenan aunque su nombre sea distinto.
@@ -41,6 +44,9 @@ En la pestaña **Favoritos** eliges la lista que quieres ver y puedes crear otra
 - Una tienda sin coincidencia o que no respondió no cuenta como $0: su total sale como **parcial** y no puede ganar la comparación.
 - Se actualiza al abrir la pestaña o cambiar de lista si no se consultó hoy, con **Actualizar precios** o con **Consultar tiendas** en cada fila. Si la red falla se conservan los precios guardados con su fecha.
 - Las listas se guardan en el navegador (no en GitHub). La primera vez, la lista anterior pasa a «Mi lista».
+
+### Descargar los resultados
+En **Buscar**, cada sección (catálogo y «En las tiendas ahora») tiene **Descargar Excel**. Descarga todos los resultados de la búsqueda y los filtros, no solo los que se ven, con el precio en cada tienda, el más barato, el precio por unidad y las ofertas. El archivo trae autofiltro en el encabezado.
 
 ### Respaldar o compartir la lista
 En el menú **⋯** de Mi lista:
@@ -58,6 +64,18 @@ La interfaz está en `index.html` (diseño), `app.js` (comportamiento), `compara
 Cuando eliges o cambias a mano un producto en la tabla de precios de Favoritos, al pie aparece «¿Nos ayudas con las comparaciones que cambiaste? Sí / No». Si dice Sí, la persona ve qué se enviaría y puede **enviarlo al proyecto**. Las coincidencias automáticas nunca se envían.
 - **Enviar al proyecto:** el Worker valida el aporte y crea una *issue* en GitHub con la lista y el JSON. Tú la revisas y le pones la etiqueta `aprobado`: el workflow `aplicar-aporte.yml` la une a `scraper/equivalencias.json` y la cierra con un comentario que dice qué aplicó. **Para descartar una comparación**, antes de poner la etiqueta edita la issue y borra su sección completa (el título «Comparación N» y su tabla): solo se aplican las que sigan en la issue y el JSON del final no se toca. Para rechazar el aporte entero, ciérralo como *not planned*. Si una equivalencia equivocada ya entró, se quita de `scraper/equivalencias.json` y desaparece en la siguiente actualización del catálogo. Nada entra a la base sin tu aprobación. Lo que ya aprobaste o descartaste (las comparaciones que borras de la issue quedan en `scraper/descartadas.json`) no se vuelve a preguntar ni a guardar: si alguien cambia una comparación que ya está en la base, no le sale la pregunta, y si agrega una tienda nueva, solo se envía esa tienda (unida a un producto ya aprobado). El emparejador usa esas equivalencias por id o por enlace y esos productos salen como «Equivalencia verificada».
 - **Activarlo:** (1) crea un token fine-grained de GitHub solo para este repositorio con permiso *Issues: Read and write*; (2) en Cloudflare agrega el secreto `GITHUB_TOKEN_APORTES` y, si el repositorio no es `ivancortez0908-eng/Precio_Canasta`, la variable `GITHUB_REPO`; (3) crea en GitHub la etiqueta `aprobado`.
+
+## Tablas
+En computadora, las tablas del catálogo, de la búsqueda en las tiendas y de Mi lista se ordenan con un clic en el encabezado (el primero de mayor a menor o de la A a la Z, el segundo al revés; los vacíos siempre al final). El ancho de cada columna se cambia arrastrando el borde de su encabezado y el doble clic lo deja automático. El orden y los anchos se guardan en el navegador.
+
+## Precio en el tiempo
+Cada producto del catálogo y de Mi lista tiene el desplegable **Precio en el tiempo**, que muestra cómo cambió su precio en cada tienda. No hace consultas nuevas. Después de cada actualización, `scraper/historial.mjs` compara los precios recién descargados con los anteriores y guarda en `data/historial.json` solo los que cambiaron. Para rehacer el historial completo desde las versiones guardadas en git: `node scraper/historial.mjs --git`.
+
+## Grupos de variantes
+Un grupo junta el mismo producto en sus variantes, aunque sean de marcas o presentaciones distintas. Por ejemplo, «Leche entera 1 L» de varias marcas sirve para ver cuál conviene. En **Buscar**, marca la casilla de cada variante y toca **Agrupar variantes**: eliges un grupo o creas uno nuevo. En la pestaña **Grupos** ves lo más barato por libra, litro o unidad, el precio más bajo y lo más barato en cada tienda. No hace consultas nuevas: los precios del catálogo se actualizan con cada catálogo y los de la búsqueda en tiendas guardan su fecha.
+
+## Filtros dentro de los resultados
+Debajo de las categorías elige **Contiene** o **No contiene**, escribe una palabra y toca **Agregar filtro**. Puedes sumar varios, por ejemplo «Contiene leche» y «No contiene light», y se cumplen todos a la vez en el catálogo y en los resultados de las tiendas. No importan tildes, mayúsculas ni guiones. Toca la etiqueta de un filtro para quitarlo.
 
 ## Categorías
 Debajo del buscador hay una fila de categorías (Carnes, Lácteos y huevos, Frutas y verduras, Panadería y cereales, Abarrotes, Bebidas, Limpieza y hogar, Cuidado personal, Bebé, Otros). Al tocar una, el catálogo y los resultados de las tiendas muestran solo esa categoría; «Todo» las muestra de nuevo. Cada producto lleva una etiqueta de color suave con su categoría.
@@ -83,6 +101,7 @@ La pestaña **Buscar en vivo** consulta un solo producto en el momento en cada t
 **Agregar una farmacia o tienda:** en `worker/worker.js` escribe una función como `walmart` o `selectos` (recibe el texto buscado y devuelve `[{id, nombre, marca, precio, url}]`) y agrégala al objeto `TIENDAS`.
 
 ## Probar localmente
+Cada PR (y cada cambio de código en `main`) corre estas pruebas en **Actions → Pruebas**; si fallan, el PR lo muestra en rojo antes de unirlo.
 ```bash
 node scraper/catalogo.mjs && node scraper/emparejar.mjs   # Node 20+
 python3 -m http.server                                    # abre http://localhost:8000

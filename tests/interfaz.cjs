@@ -19,6 +19,7 @@ const respuestaCodigo = { generado: '2026-10-17T12:00:00Z', ean: '07441029556735
 const server = http.createServer((req, res) => {
   req.url = req.url.split('?')[0];   // los scripts llevan ?v= de versión
   const archivos = { '/': 'index.html', '/app.js': 'app.js', '/comparador.js': 'comparador.js', '/exportar.js': 'exportar.js' };
+  if (req.url === '/data/historial.json') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ actualizado: '2026-10-17', fechas: ['2026-10-02', '2026-10-09', '2026-10-17'], tiendas: ['Super Selectos', 'Walmart'], p: { '1|a1': [0, 0.95, 2, 0.89], '0|a2': [0, 0.85] } })); return; }
   if (req.url === '/scraper/descartadas.json') { res.setHeader('Content-Type', 'application/json'); res.end('[]'); return; }
   if (req.url === '/scraper/equivalencias.json') { res.setHeader('Content-Type', 'application/json'); res.end('[]'); return; }
   if (req.url === '/config.js') { res.setHeader('Content-Type', 'text/javascript'); res.end('window.API_VIVO="https://worker.test";'); return; }
@@ -50,7 +51,7 @@ const server = http.createServer((req, res) => {
     assert.deepEqual(await page.evaluate(() => [1, 2].map(i => [document.querySelector('#tab' + i).getAttribute('aria-controls'), document.querySelector('#tab' + i).tabIndex,
       document.querySelector('#p' + i).getAttribute('role')])), [['p1', 0, 'tabpanel'], ['p2', -1, 'tabpanel']]);
     // Página principal: un solo buscador, sugerencias y mayores diferencias; fecha del catálogo junto al buscador
-    assert.deepEqual((await page.getByRole('tab').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')), ['Buscar', 'Mi lista 0']);
+    assert.deepEqual((await page.getByRole('tab').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')), ['Buscar', 'Mi lista 0', 'Grupos 0']);
     // Página principal sin texto de más: sin sugerencias ni tarjeta de la lista
     assert.equal(await page.locator('#sug, #ilista').count(), 0);
     assert.equal(await page.locator('#secvivo').isVisible(), false);
@@ -64,6 +65,33 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('#cats button[aria-pressed=true]').innerText(), 'Abarrotes');
     assert.equal(await page.locator('#tabla tbody tr').count(), 1);
     await page.locator('#cats').getByRole('button', { name: 'Todo' }).click();
+    // Precio en el tiempo: se descarga al abrirlo; una línea por tienda con su cambio
+    await page.locator('#tabla details.hist summary').first().click();
+    await page.locator('#tabla details.hist .hfila').first().waitFor();
+    const historial = await page.locator('#tabla details.hist').first().innerText();
+    assert.match(historial, /Walmart:\s*\$0\.95 \(02\/10\) → \$0\.89 \(17\/10\) · bajó 6\.3 %/);
+    assert.match(historial, /Super Selectos:\s*\$0.85 sin cambios desde el 02\/10/);
+    assert.equal(await page.locator('#tabla details.hist svg.linea').count(), 1);
+    await page.locator('#tabla details.hist summary').first().click();
+    // Descargar los resultados del catálogo en Excel (todos los que pasan la búsqueda y los filtros)
+    const [xcat] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar Excel de los resultados del catálogo' }).click()]);
+    assert.match(xcat.suggestedFilename(), /^resultados-catalogo-todo-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    if (process.env.CANASTA_CAPTURAS) fs.mkdirSync(process.env.CANASTA_CAPTURAS, { recursive: true }), fs.copyFileSync(await xcat.path(), path.join(process.env.CANASTA_CAPTURAS, 'resultados-catalogo.xlsx'));
+    // Filtros dentro de los resultados: «No contiene arroz» deja el catálogo vacío; la etiqueta ✕ lo quita
+    await page.getByRole('combobox', { name: 'Tipo de filtro' }).selectOption('no');
+    await page.getByRole('textbox', { name: 'Palabra para filtrar los resultados' }).fill('Arróz');
+    await page.getByRole('button', { name: 'Agregar filtro' }).click();
+    assert.equal(await page.locator('#tabla tbody tr td[colspan]').count(), 1);
+    await page.getByRole('combobox', { name: 'Tipo de filtro' }).selectOption('si');
+    await page.getByRole('textbox', { name: 'Palabra para filtrar los resultados' }).fill('precisa');
+    await page.getByRole('button', { name: 'Agregar filtro' }).click();
+    assert.equal(await page.locator('#fchips .fchip').count(), 3);   // 2 filtros + «Quitar filtros»
+    await page.getByRole('button', { name: 'Quitar filtro: no contiene Arróz' }).click();
+    assert.equal(await page.locator('#tabla tbody tr').count(), 1);
+    assert.match(await page.locator('#count').innerText(), /1 producto\(s\) con 1 filtro\(s\)/);
+    if (process.env.CANASTA_CAPTURAS) { fs.mkdirSync(process.env.CANASTA_CAPTURAS, { recursive: true }); await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'filtros-escritorio.png') }); }
+    await page.getByRole('button', { name: 'Quitar filtro: contiene precisa' }).click();
+    assert.equal(await page.locator('#fchips .fchip').count(), 0);
     assert.match(await page.locator('#fecha').innerText(), /^Catálogo actualizado al 17 de octubre\.$/);
     if (process.env.CANASTA_CAPTURAS) { fs.mkdirSync(process.env.CANASTA_CAPTURAS, { recursive: true }); await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'inicio-escritorio.png') }); }
     // Guía de uso: botón arriba a la derecha; cada paso resalta su elemento y la guía no cambia las listas
@@ -109,6 +137,9 @@ const server = http.createServer((req, res) => {
     // Fotos: la de Walmart carga; la de Selectos no existe y queda el recuadro de su categoría. El catálogo también lleva foto.
     await page.waitForFunction(() => document.querySelectorAll('#tv .foto.sin').length === 1 && document.querySelector('#tv img.foto')?.naturalWidth > 0);
     assert.equal(await page.locator('#tv img.foto').getAttribute('referrerpolicy'), 'no-referrer');
+    const [xviv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar Excel de los resultados de las tiendas' }).click()]);
+    assert.match(xviv.suggestedFilename(), /^resultados-tiendas-leche-salud-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    if (process.env.CANASTA_CAPTURAS) fs.copyFileSync(await xviv.path(), path.join(process.env.CANASTA_CAPTURAS, 'resultados-tiendas.xlsx'));
     await page.locator('#tv .star').first().click();
     // La ☆ abre el cuadro para elegir o crear listas
     const cuadro = page.getByRole('dialog', { name: 'Guardar en una lista' });
@@ -154,6 +185,25 @@ const server = http.createServer((req, res) => {
     const ancho = await page.locator('#tfav').locator('xpath=..').evaluate(w => w.getBoundingClientRect().width);
     assert.ok(ancho >= 1440 - 32 - 20, `la tabla mide ${ancho}px`);
     if (process.env.CANASTA_CAPTURAS) await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'favoritos-escritorio.png'), fullPage: true });
+    // Encabezados: 1.er clic ordena de mayor a menor (▼), 2.º al revés (▲); queda guardado en el navegador
+    const thSel = page.locator('#tfav th', { hasText: 'Super Selectos' });
+    await thSel.getByRole('button').click();
+    assert.equal(await thSel.getAttribute('aria-sort'), 'descending');
+    assert.match(await thSel.innerText(), /▼/);
+    await page.locator('#tfav th', { hasText: 'Super Selectos' }).getByRole('button').click();
+    assert.equal(await page.locator('#tfav th', { hasText: 'Super Selectos' }).getAttribute('aria-sort'), 'ascending');
+    assert.deepEqual(await page.evaluate(() => { const t = JSON.parse(localStorage.getItem('canasta-sv-tablas-v1')).tfav; return [t.col, t.inv]; }), ['s:Super Selectos', true]);
+    // Ancho: arrastrar el borde del encabezado lo cambia y se guarda; doble clic vuelve a automático
+    const thW = page.locator('#tfav th', { hasText: 'Walmart' }), asa = thW.locator('.asa');
+    const w0 = (await thW.boundingBox()).width, ba = await asa.boundingBox();
+    await page.mouse.move(ba.x + ba.width / 2, ba.y + ba.height / 2); await page.mouse.down();
+    await page.mouse.move(ba.x + ba.width / 2 + 80, ba.y + ba.height / 2, { steps: 4 }); await page.mouse.up();
+    const w1 = (await thW.boundingBox()).width;
+    assert.ok(w1 > w0 + 60, `el ancho pasó de ${w0} a ${w1}`);
+    assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-tablas-v1')).tfav.anchos['s:Walmart'] > 0));
+    await asa.dblclick();
+    assert.ok(Math.abs((await thW.boundingBox()).width - w0) < 2);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-tablas-v1')).tfav.anchos['s:Walmart']), undefined);
     // Descargas: Excel como archivo .xlsx y PDF con la impresión del navegador
     // Menú «⋯»: acciones de la lista agrupadas, las que borran al final; teclado, Esc y tocar fuera lo cierran
     const menu = page.getByRole('button', { name: 'Más opciones de la lista' });
@@ -296,6 +346,50 @@ const server = http.createServer((req, res) => {
     await cam.locator('#mvivo .mitem').first().waitFor();
     assert.deepEqual(await cam.evaluate(() => [$('dscan').open, $('q').value, window.camara.getTracks().every(t => t.readyState === 'ended')]), [false, '7441029556735', true]);
     await cam.close();
+    // Selección de varios: casilla del encabezado → barra «Agregar a una lista» → crear lista nueva con los 2 resultados
+    const pv = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    pv.on('pageerror', e => errores.push(e.message));
+    await pv.route('https://worker.test/**', route => route.fulfill({ json: respuesta }));
+    await pv.route('https://img.test/**', fotos);
+    await pv.goto(url);
+    await pv.locator('#q').fill('leche salud');
+    await pv.getByRole('button', { name: 'Buscar en las tiendas' }).click();
+    await pv.locator('#tv tbody tr').first().waitFor();
+    assert.equal(await pv.locator('#selbar').isVisible(), false);
+    await pv.locator('#tv').getByRole('checkbox', { name: 'Seleccionar todos los que se ven' }).check();
+    assert.equal(await pv.locator('#selnum').innerText(), '2 producto(s) seleccionado(s)');
+    assert.equal(await pv.locator('#tv tr.elegida').count(), 2);
+    await pv.locator('#tv').getByRole('checkbox', { name: /^Seleccionar Leche/ }).first().uncheck();
+    assert.equal(await pv.locator('#selnum').innerText(), '1 producto(s) seleccionado(s)');
+    await pv.locator('#tv').getByRole('checkbox', { name: 'Seleccionar todos los que se ven' }).check();
+    if (process.env.CANASTA_CAPTURAS) await pv.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'seleccion-escritorio.png') });
+    await pv.getByRole('button', { name: 'Agregar a una lista' }).click();
+    const dsel = pv.getByRole('dialog', { name: 'Guardar en una lista' });
+    assert.match(await dsel.innerText(), /2 producto\(s\) seleccionado\(s\)/);
+    await dsel.getByRole('textbox', { name: 'Nombre de la nueva lista' }).fill('Semanal');
+    await dsel.getByRole('button', { name: 'Crear y agregar' }).click();
+    await dsel.getByRole('button', { name: 'Guardar' }).click();
+    assert.equal(await pv.locator('#selbar').isVisible(), false);
+    const guardadas = await pv.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-listas-v1')).listas.map(l => [l.nombre, l.items.length]));
+    assert.deepEqual(guardadas.find(l => l[0] === 'Semanal'), ['Semanal', 2]);
+    // Agrupar variantes: los mismos resultados forman un grupo con lo más barato por unidad y en cada tienda
+    await pv.getByRole('tab', { name: /Buscar/ }).click();
+    await pv.locator('#tv').getByRole('checkbox', { name: 'Seleccionar todos los que se ven' }).check();
+    await pv.getByRole('button', { name: 'Agrupar variantes' }).click();
+    const dg = pv.getByRole('dialog', { name: 'Agrupar variantes' });
+    assert.equal(await dg.getByRole('textbox', { name: 'Nombre del grupo nuevo' }).inputValue(), 'Leche entera 1 L');
+    assert.equal(await dg.getByRole('radio', { name: 'Grupo nuevo' }).isChecked(), true);
+    await dg.getByRole('button', { name: 'Guardar' }).click();
+    assert.equal(await pv.getByRole('tab', { name: /Grupos/ }).getAttribute('aria-selected'), 'true');
+    assert.equal(await pv.locator('#tgrupo tbody tr').count(), 2);
+    assert.match(await pv.locator('#gresumen').innerText(), /Más barato por L: Leche entera Salud 1 L Salud en Super Selectos, \$2\.00 por L \(\$1\.75\)/);
+    assert.match(await pv.locator('#gresumen').innerText(), /En cada tienda: Super Selectos[^]*Walmart/);
+    assert.match(await pv.locator('#ng').innerText(), /^1$/);
+    if (process.env.CANASTA_CAPTURAS) await pv.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'grupos-escritorio.png') });
+    await pv.locator('#tgrupo').getByRole('button', { name: /Quitar .* de Walmart del grupo/ }).click();
+    assert.equal(await pv.locator('#tgrupo tbody tr').count(), 1);
+    assert.equal(await pv.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-grupos-v1')).grupos[0].items.length), 1);
+    await pv.close();
     // Respaldar y compartir: guardar el archivo, abrirlo en otro navegador y abrir el enlace #lista=…
     const lista = { activa: 'l1', listas: [{ id: 'l1', nombre: 'Compras', items: [{ id: 'v:Walmart:1', n: 'Leche entera Salud 1 L', m: 'Salud', q: 1000, u: 'ml', cant: 3,
       t: { Walmart: { p: 2, url: 'https://tienda.test/1', id: '1', f: '2026-10-17T12:00:00Z' } }, opc: { Walmart: [{ k: 'x', nombre: 'otra', precio: 1 }] } }] }] };
