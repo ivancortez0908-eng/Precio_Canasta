@@ -5,7 +5,8 @@ Comparador de precios de supermercados de El Salvador. Descarga el catálogo com
 ## Cómo funciona
 1. `scraper/catalogo.mjs` descarga todo el catálogo de cada tienda activa a `data/catalogo/<tienda>.json` (la base de productos).
 2. `scraper/emparejar.mjs` agrupa los productos equivalentes entre tiendas y genera `data/productos.json`, que lee la página.
-3. Una GitHub Action ejecuta ambos pasos lunes y jueves (o a mano en **Actions → Actualizar precios → Run workflow**).
+3. `scraper/historial.mjs` guarda en `data/historial.json` los precios que cambiaron (sin consultar las tiendas).
+4. Una GitHub Action ejecuta los tres pasos lunes y jueves (o a mano en **Actions → Actualizar precios → Run workflow**).
 
 ## Cómo se decide que dos productos son iguales
 1. **Código de barras (EAN):** la señal más confiable. Solo se usa si su dígito de control es correcto y tiene al menos 8 cifras significativas (los códigos internos cortos de productos a granel no se usan).
@@ -55,6 +56,9 @@ Cuando eliges o cambias a mano un producto en la tabla de precios de Favoritos, 
 
 ## Tablas
 En computadora, las tablas del catálogo, de la búsqueda en las tiendas y de Mi lista se ordenan con un clic en el encabezado (el primero de mayor a menor o de la A a la Z, el segundo al revés; los vacíos siempre al final). El ancho de cada columna se cambia arrastrando el borde de su encabezado y el doble clic lo deja automático. El orden y los anchos se guardan en el navegador.
+
+## Precio en el tiempo
+Cada producto del catálogo y de Mi lista tiene el desplegable **Precio en el tiempo**, que muestra cómo cambió su precio en cada tienda. No hace consultas nuevas. Después de cada actualización, `scraper/historial.mjs` compara los precios recién descargados con los anteriores y guarda en `data/historial.json` solo los que cambiaron. Para rehacer el historial completo desde las versiones guardadas en git: `node scraper/historial.mjs --git`.
 
 ## Categorías
 Debajo del buscador hay una fila de categorías (Carnes, Lácteos y huevos, Frutas y verduras, Panadería y cereales, Abarrotes, Bebidas, Limpieza y hogar, Cuidado personal, Bebé, Otros). Al tocar una, el catálogo y los resultados de las tiendas muestran solo esa categoría; «Todo» las muestra de nuevo. Cada producto lleva una etiqueta de color suave con su categoría.
