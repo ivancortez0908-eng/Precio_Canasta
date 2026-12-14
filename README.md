@@ -48,6 +48,12 @@ En la pestaña **Favoritos** eliges la lista que quieres ver y puedes crear otra
 ### Descargar los resultados
 En **Buscar**, cada sección (catálogo y «En las tiendas ahora») tiene **Descargar Excel**. Descarga todos los resultados de la búsqueda y los filtros, no solo los que se ven, con el precio en cada tienda, el más barato, el precio por unidad y las ofertas. El archivo trae autofiltro en el encabezado.
 
+### Respaldar o compartir la lista
+En el menú **⋯** de Mi lista:
+- **Guardar respaldo:** descarga un archivo `.canasta.json` con la lista, sus cantidades y elecciones.
+- **Abrir respaldo:** agrega ese archivo como una lista nueva, por ejemplo en otro teléfono o computadora.
+- **Compartir enlace:** crea un enlace con la lista adentro. Quien lo abre confirma si la agrega a sus listas. No se guarda en ningún servidor.
+
 ### Descargar la lista
 - **Descargar Excel:** genera un archivo `.xlsx` con cada producto, su cantidad, el precio en cada tienda, dónde conviene comprarlo, la fecha del precio y los totales por tienda (marcados como parciales si faltan productos).
 - **Descargar PDF:** abre la ventana de impresión del navegador con la misma tabla; elige **Guardar como PDF** como destino.

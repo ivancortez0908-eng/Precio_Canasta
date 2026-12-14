@@ -56,6 +56,18 @@
 - `node --test tests/canasta.test.cjs`: 54 pruebas (nueva: contiene, no contiene, varios a la vez, tildes y guiones).
 - `node tests/interfaz.cjs`: agrega «No contiene arróz» (catálogo vacío) y «Contiene precisa», quita uno con su etiqueta y luego el otro. Capturas de escritorio y de 360 px revisadas: la fila de filtros cabe en una línea.
 
+# Bitácora — 14 de diciembre de 2026 (respaldar y compartir listas)
+
+## Cambios
+- Menú «⋯» de Mi lista, grupo nuevo: **Compartir enlace · Guardar respaldo · Abrir respaldo**.
+- **Guardar respaldo** descarga `<lista>-AAAA-MM-DD.canasta.json` (`formato: "canasta-sv-lista"`), con productos, cantidades, elecciones y precios guardados. No incluye las opciones consultadas (`opc`), que se vuelven a pedir.
+- **Abrir respaldo** agrega el archivo como lista nueva; si el nombre ya existe queda «Nombre (2)». Pasa por `limpiar`, igual que lo guardado en el navegador, con un máximo de 200 productos y 2 MB.
+- **Compartir enlace** pone la misma lista comprimida (`deflate-raw`, `#lista=z.…`) en la dirección y usa compartir del teléfono, o la copia al portapapeles. Quien abre el enlace confirma antes de agregarla, y el `#lista=` se quita de la dirección. No pasa por ningún servidor ni por GitHub.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 53 pruebas.
+- `node tests/interfaz.cjs`: guarda el respaldo, revisa el archivo (sin `opc`, con cantidades), lo abre como «Compras (2)», arma el enlace, lo abre en otro navegador (celular), acepta la pregunta y comprueba la lista, la cantidad y que la dirección quedó limpia.
+
 # Bitácora — 17 de noviembre de 2026 (aportes repetidos, issue #46)
 
 ## Problema

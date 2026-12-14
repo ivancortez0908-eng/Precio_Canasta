@@ -788,10 +788,10 @@ function pintarFav(fondo = false) {
   const S = tiendasFav();
   $("lsel").innerHTML = LISTAS.map(l => `<option value="${esc(l.id)}"${l === ACTIVA ? " selected" : ""}>${esc(l.nombre)} (${l.items.length})</option>`).join("");
   const fallan = [...new Set(FAV.flatMap(f => f.fallos || []))];
-  $("favmsg").textContent = FAV.length ? `${FAV.length} producto(s) en «${ACTIVA.nombre}».` +
-    (fallan.length ? ` No respondieron: ${fallan.join(", ")}. Usa «Actualizar precios» para reintentar.` : "") : `«${ACTIVA.nombre}» está vacía. Marca la ☆ en Buscar y elige esta lista.`;
+  $("favmsg").textContent = (AVISO ? AVISO + " " : "") + (FAV.length ? `${FAV.length} producto(s) en «${ACTIVA.nombre}».` +
+    (fallan.length ? ` No respondieron: ${fallan.join(", ")}. Usa «Actualizar precios» para reintentar.` : "") : `«${ACTIVA.nombre}» está vacía. Marca la ☆ en Buscar y elige esta lista.`);
   $("favresumen").hidden = !FAV.length;
-  for (const id of ["favclear", "favres", "favrefresh", "ldescargas"]) $(id).hidden = !FAV.length;
+  for (const id of ["favclear", "favres", "favrefresh", "ldescargas", "lcompartir", "lrespaldo"]) $(id).hidden = !FAV.length;
   $("favrefresh").disabled = actualizando || pendientes.size > 0;
   // En celular se ve la versión corta; el nombre completo queda para lectores de pantalla
   $("favrefresh").innerHTML = pendientes.size ? `Consultando<span class="larga"> ${pendientes.size} producto(s)</span>…` : `Actualizar<span class="larga"> precios</span>`;
@@ -879,6 +879,77 @@ $("expvivo").onclick = () => {
   const nota = `Canasta SV · consultado en las tiendas ${fechaRV ? new Date(fechaRV).toLocaleString("es-SV", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : ""} · búsqueda «${busquedaRV}»${filtrosTexto() ? " · " + filtrosTexto() : ""} · ${r.length} resultado(s). Precios en USD; pueden variar en sala.`;
   descargar(`resultados-tiendas-${nombreBusqueda(busquedaRV)}-${hoy()}.xlsx`, Exportar.xlsx("Resultados de las tiendas", nota, Exportar.tablaVivo(r, tam, x => NOMBRES_CATEGORIA[x.c] || "")), XLSX);
 };
+// ---------- Respaldar o compartir una lista ----------
+// Respaldo: archivo .json con la lista (sin las opciones consultadas, que se vuelven a pedir). Enlace: la misma lista
+// comprimida en la dirección (#lista=…); quien lo abre decide si la agrega a sus listas. Nada pasa por un servidor.
+const FORMATO_LISTA = "canasta-sv-lista";
+const paraCompartir = l => ({ formato: FORMATO_LISTA, version: 1, nombre: l.nombre,
+  items: l.items.map(f => { const { opc, estado, fallos, ...resto } = f; return JSON.parse(JSON.stringify(resto)); }) });
+const b64url = bytes => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const deB64url = t => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+const flujo = async (bytes, Clase) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new Clase("deflate-raw"))).arrayBuffer());
+// «z.» = comprimido (deflate-raw); «j.» = sin comprimir, para navegadores sin CompressionStream
+async function codificarLista(l) {
+  const bytes = new TextEncoder().encode(JSON.stringify(paraCompartir(l)));
+  return typeof CompressionStream === "function" ? "z." + b64url(await flujo(bytes, CompressionStream)) : "j." + b64url(bytes);
+}
+async function decodificarLista(t) {
+  const [tipo, datos] = [t.slice(0, 2), t.slice(2)];
+  const bytes = tipo === "z." ? await flujo(deB64url(datos), DecompressionStream) : deB64url(datos);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+// Agrega una lista recibida como lista nueva (si el nombre ya existe, «Nombre (2)»); no consulta tiendas hasta que se abra
+function importarLista(d) {
+  if (!d || d.formato !== FORMATO_LISTA || !Array.isArray(d.items)) throw new Error("El archivo no es una lista de Canasta SV");
+  const items = limpiar(d.items).slice(0, 200);
+  if (!items.length) throw new Error("La lista no tiene productos");
+  const base = String(d.nombre || "Lista compartida").trim().slice(0, 34) || "Lista compartida";
+  let nombre = base;
+  for (let i = 2; LISTAS.some(l => l.nombre === nombre); i++) nombre = `${base} (${i})`;
+  const l = crearLista(nombre);
+  l.items.push(...items.map(f => ({ ...f, consultado: f.consultado || "" })));
+  activar(l);
+  return l;
+}
+// Aviso de respaldo o enlace: se muestra al inicio de #favmsg hasta que se cambie de lista o se abra el menú
+let AVISO = "";
+const avisoLista = t => { AVISO = t; pintarFav(); };
+$("lrespaldo").onclick = () => descargar(archivo() + ".canasta.json", JSON.stringify(paraCompartir(ACTIVA), null, 1), "application/json");
+$("labrir").onclick = () => $("larchivo").click();
+$("larchivo").onchange = async e => {
+  const a = e.target.files?.[0]; e.target.value = "";
+  if (!a) return;
+  try {
+    if (a.size > 2e6) throw new Error("El archivo es demasiado grande");
+    const l = importarLista(JSON.parse(await a.text()));
+    pintarFav(); render(); pintarVivo();
+    avisoLista(`Se agregó «${l.nombre}» con ${l.items.length} producto(s). Usa «Actualizar precios» para consultar las tiendas.`);
+  } catch (err) { avisoLista(`No se pudo abrir el respaldo: ${err.message}.`); }
+};
+$("lcompartir").onclick = async () => {
+  const url = location.href.split("#")[0] + "#lista=" + await codificarLista(ACTIVA);
+  const texto = `Lista «${ACTIVA.nombre}» de Canasta SV (${ACTIVA.items.length} productos)`;
+  try {
+    if (navigator.share) { await navigator.share({ title: texto, url }); return; }
+    await navigator.clipboard.writeText(url);
+    avisoLista(`Enlace de «${ACTIVA.nombre}» copiado. Quien lo abra podrá agregar la lista a las suyas.`);
+  } catch (err) {
+    if (err?.name !== "AbortError") prompt("Copia este enlace para compartir la lista:", url);
+  }
+};
+// Al abrir un enlace con #lista=…, se pregunta antes de agregarla y luego se quita de la dirección
+async function abrirEnlaceLista() {
+  const m = String(globalThis.location?.hash || "").match(/^#lista=([^&]+)/);
+  if (!m) return;
+  history.replaceState?.(null, "", location.pathname + location.search);
+  try {
+    const d = await decodificarLista(m[1]);
+    if (!confirm(`¿Agregar la lista «${d?.nombre || "Lista compartida"}» (${d?.items?.length || 0} producto(s)) a tus listas?`)) return;
+    const l = importarLista(d);
+    pestana(2); pintarFav(); render(); pintarVivo();
+    avisoLista(`Se agregó «${l.nombre}» con ${l.items.length} producto(s).`);
+  } catch (err) { pestana(2); avisoLista(`No se pudo abrir la lista compartida: ${err.message}.`); }
+}
 $("favpdf").onclick = () => {
   const t = Exportar.tablaLista(FAV, tiendasFav(), tam);
   const celda = (v, i) => typeof v === "number" && i !== 3 ? fmt(v) : esc(String(v));
@@ -1094,7 +1165,7 @@ $("mfav").onclick = e => {
 $("mfav").onchange = e => $("tfav").onchange(e);
 // Al soltar un selector de «Cambiar producto» se muestra lo que llegó mientras tanto
 document.addEventListener?.("focusout", e => { if (repintar && e.target.matches?.("select[data-fav]")) setTimeout(() => pintarFav(), 0); });
-$("lsel").onchange = e => { const l = LISTAS.find(x => x.id === e.target.value); if (l) { activar(l); pintarFav(); actualizarViejos(); } };
+$("lsel").onchange = e => { AVISO = ""; const l = LISTAS.find(x => x.id === e.target.value); if (l) { activar(l); pintarFav(); actualizarViejos(); } };
 $("lnueva").onclick = () => { const n = prompt("Nombre de la nueva lista:"); if (n && n.trim()) { activar(crearLista(n)); pintarFav(); } };
 $("lrenombrar").onclick = () => { const n = prompt("Nuevo nombre de la lista:", ACTIVA.nombre); if (n && n.trim()) { ACTIVA.nombre = n.trim().slice(0, 40); guardar(); pintarFav(); } };
 $("lborrar").onclick = () => {
@@ -1112,7 +1183,7 @@ function menuLista(abrir, enfocar = true) {
   if (abrir && enfocar) $("lacciones").querySelector("button:not([hidden])")?.focus();
 }
 const itemsMenu = () => [...$("lacciones").querySelectorAll("button")].filter(visible);
-$("lmenu").onclick = () => menuLista($("lacciones").hidden);
+$("lmenu").onclick = () => { AVISO = ""; menuLista($("lacciones").hidden); };
 $("lacciones").addEventListener?.("click", e => { if (e.target.closest("button")) menuLista(false, false); });
 $("lacciones").onkeydown = e => {
   const its = itemsMenu(), i = its.indexOf(document.activeElement);
@@ -1243,6 +1314,8 @@ $("guia").onclose = () => { if (!$("guia").open) guiaFin(); };
 
 contar();
 pintarFav(); $("ng").textContent = GRUPOS.length;
+pintarFav();
+abrirEnlaceLista();
 // «Espere…» al centro (está en index.html) hasta que el catálogo carga o falla
 // no-cache: el navegador pregunta siempre si hay un catálogo más nuevo (si no cambió, la respuesta es corta)
 // El catálogo viene en partes: productos.json (en 2 o más tiendas, lo primero que se ve), «resto» (en una sola tienda, se carga

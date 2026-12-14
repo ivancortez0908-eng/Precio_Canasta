@@ -209,7 +209,7 @@ const server = http.createServer((req, res) => {
     const menu = page.getByRole('button', { name: 'Más opciones de la lista' });
     await menu.click();
     assert.equal(await menu.getAttribute('aria-expanded'), 'true');
-    assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Nueva lista', 'Renombrar lista', 'Descargar PDF', 'Descargar Excel', 'Vaciar lista', 'Eliminar lista']);
+    assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Nueva lista', 'Renombrar lista', 'Descargar PDF', 'Descargar Excel', 'Compartir enlace', 'Guardar respaldo', 'Abrir respaldo', 'Vaciar lista', 'Eliminar lista']);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'lnueva');
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'lborrar');
@@ -390,6 +390,39 @@ const server = http.createServer((req, res) => {
     assert.equal(await pv.locator('#tgrupo tbody tr').count(), 1);
     assert.equal(await pv.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-grupos-v1')).grupos[0].items.length), 1);
     await pv.close();
+    // Respaldar y compartir: guardar el archivo, abrirlo en otro navegador y abrir el enlace #lista=…
+    const lista = { activa: 'l1', listas: [{ id: 'l1', nombre: 'Compras', items: [{ id: 'v:Walmart:1', n: 'Leche entera Salud 1 L', m: 'Salud', q: 1000, u: 'ml', cant: 3,
+      t: { Walmart: { p: 2, url: 'https://tienda.test/1', id: '1', f: '2026-10-17T12:00:00Z' } }, opc: { Walmart: [{ k: 'x', nombre: 'otra', precio: 1 }] } }] }] };
+    const rs = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    rs.on('pageerror', e => errores.push(e.message));
+    await rs.route('https://worker.test/**', route => route.fulfill({ json: respuesta }));
+    await rs.addInitScript(l => { if (!localStorage.getItem('canasta-sv-listas-v1')) localStorage.setItem('canasta-sv-listas-v1', l); }, JSON.stringify(lista));
+    await rs.goto(url);
+    await rs.getByRole('tab', { name: /Mi lista/ }).click();
+    await rs.getByRole('button', { name: 'Más opciones de la lista' }).click();
+    const [resp] = await Promise.all([rs.waitForEvent('download'), rs.getByRole('menuitem', { name: 'Guardar respaldo' }).click()]);
+    assert.match(resp.suggestedFilename(), /^compras-\d{4}-\d{2}-\d{2}\.canasta\.json$/);
+    const archivoResp = await resp.path(), datosResp = JSON.parse(fs.readFileSync(archivoResp, 'utf8'));
+    assert.equal(datosResp.formato, 'canasta-sv-lista');
+    assert.equal(datosResp.items[0].cant, 3);
+    assert.equal(datosResp.items[0].opc, undefined);   // las opciones consultadas no viajan
+    await rs.locator('#larchivo').setInputFiles(archivoResp);
+    await rs.getByText(/Se agregó «Compras \(2\)» con 1 producto/).waitFor();
+    assert.match(await rs.getByRole('combobox', { name: 'Lista' }).innerText(), /Compras \(1\)[^]*Compras \(2\) \(1\)/);
+    // Enlace: la lista va comprimida en la dirección; se pregunta antes de agregarla y se quita de la dirección
+    const enlace = await rs.evaluate(async () => location.href.split('#')[0] + '#lista=' + await codificarLista(LISTAS[0]));
+    assert.match(enlace, /#lista=z\./);
+    const otro = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    otro.on('pageerror', e => errores.push(e.message));
+    await otro.route('https://worker.test/**', route => route.fulfill({ json: respuesta }));
+    let pregunta = '';
+    otro.on('dialog', d => { pregunta = d.message(); d.accept(); });
+    await otro.goto(enlace);
+    await otro.getByText(/Se agregó «Compras» con 1 producto/).waitFor();
+    assert.match(pregunta, /¿Agregar la lista «Compras» \(1 producto\(s\)\) a tus listas\?/);
+    assert.equal(await otro.evaluate(() => location.hash), '');
+    assert.equal(await otro.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-listas-v1')).listas.find(l => l.nombre === 'Compras').items[0].cant), 3);
+    await rs.close(); await otro.close();
     assert.deepEqual(errores, []);
     console.log('Interfaz verificada: búsqueda → guardar en dos listas → cantidades → Excel y PDF → móvil → persistencia → quitar → cambiar de lista.');
   } finally {
