@@ -1,3 +1,13 @@
+# Bitácora — 14 de diciembre de 2026 (nombre del grupo al crearlo)
+
+## Cambios
+- «Agrupar variantes» (`dialog#dgrupo`): «Grupo nuevo» va primero y elegido, el campo «Nombre del grupo nuevo» ya tiene el foco con el nombre sugerido seleccionado, así se escribe el nombre de una vez; Enter crea el grupo. El botón dice «Crear grupo» o «Agregar al grupo» según lo elegido, y el campo de nombre se oculta al elegir un grupo existente.
+- Pestaña Grupos: «⋯ › Nuevo grupo» pide el nombre y crea un grupo vacío (el menú ya no se desactiva sin grupos; Renombrar y Eliminar se ocultan).
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 57 pruebas.
+- `node tests/interfaz.cjs`: escribe el nombre al crear el grupo (foco y texto seleccionado), agrega a un grupo existente y crea uno vacío desde el menú.
+
 # Bitácora — 14 de diciembre de 2026 (tablas ordenables)
 
 ## Cambios

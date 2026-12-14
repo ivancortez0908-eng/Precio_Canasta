@@ -377,9 +377,14 @@ const server = http.createServer((req, res) => {
     await pv.locator('#tv').getByRole('checkbox', { name: 'Seleccionar todos los que se ven' }).check();
     await pv.getByRole('button', { name: 'Agrupar variantes' }).click();
     const dg = pv.getByRole('dialog', { name: 'Agrupar variantes' });
-    assert.equal(await dg.getByRole('textbox', { name: 'Nombre del grupo nuevo' }).inputValue(), 'Leche entera 1 L');
+    const dgn = dg.getByRole('textbox', { name: 'Nombre del grupo nuevo' });
+    assert.equal(await dgn.inputValue(), 'Leche entera 1 L');
     assert.equal(await dg.getByRole('radio', { name: 'Grupo nuevo' }).isChecked(), true);
-    await dg.getByRole('button', { name: 'Guardar' }).click();
+    // El nombre se escribe de una vez: el campo ya tiene el foco y el texto sugerido seleccionado
+    assert.equal(await dgn.evaluate(e => e === document.activeElement && e.selectionStart === 0 && e.selectionEnd === e.value.length), true);
+    await pv.keyboard.type('Leches de 1 litro');
+    await pv.keyboard.press('Enter');
+    assert.equal(await pv.locator('#gsel option:checked').innerText(), 'Leches de 1 litro (2)');
     assert.equal(await pv.getByRole('tab', { name: /Grupos/ }).getAttribute('aria-selected'), 'true');
     assert.equal(await pv.locator('#tgrupo tbody tr').count(), 2);
     assert.match(await pv.locator('#gresumen').innerText(), /Más barato por L: Leche entera Salud 1 L Salud en Super Selectos, \$2\.00 por L \(\$1\.75\)/);
@@ -389,6 +394,19 @@ const server = http.createServer((req, res) => {
     await pv.locator('#tgrupo').getByRole('button', { name: /Quitar .* de Walmart del grupo/ }).click();
     assert.equal(await pv.locator('#tgrupo tbody tr').count(), 1);
     assert.equal(await pv.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-grupos-v1')).grupos[0].items.length), 1);
+    // Agregar a un grupo existente oculta el nombre; «⋯ › Nuevo grupo» crea uno vacío con su nombre
+    await pv.getByRole('tab', { name: /Buscar/ }).click();
+    await pv.locator('#tv').getByRole('checkbox', { name: 'Seleccionar todos los que se ven' }).check();
+    await pv.getByRole('button', { name: 'Agrupar variantes' }).click();
+    await dg.getByRole('radio', { name: /Agregar a «Leches de 1 litro»/ }).check();
+    assert.equal(await dgn.isVisible(), false);
+    await dg.getByRole('button', { name: 'Agregar al grupo' }).click();
+    assert.equal(await pv.locator('#tgrupo tbody tr').count(), 2);
+    pv.once('dialog', d => d.accept('Arroz'));
+    await pv.getByRole('button', { name: 'Más opciones del grupo' }).click();
+    await pv.getByRole('menuitem', { name: 'Nuevo grupo' }).click();
+    assert.equal(await pv.locator('#gsel option:checked').innerText(), 'Arroz (0)');
+    assert.match(await pv.locator('#ng').innerText(), /^2$/);
     await pv.close();
     // Respaldar y compartir: guardar el archivo, abrirlo en otro navegador y abrir el enlace #lista=…
     const lista = { activa: 'l1', listas: [{ id: 'l1', nombre: 'Compras', items: [{ id: 'v:Walmart:1', n: 'Leche entera Salud 1 L', m: 'Salud', q: 1000, u: 'ml', cant: 3,
