@@ -8,6 +8,7 @@ const TAG = { ean: "Mismo código de barras", nombre: "Coincide por nombre y tam
 let CAT = "";   // categoría elegida en #cats ("" = todas)
 let D, limite = 60, RV = [], fechaRV = "", busquedaRV = "", codigoRV = "", ctl, actualizando = false, porGuardar = null, abierto = null, verTodos = false;
 const tiendasConocidas = new Set();
+let ultimoVivo = [];   // resultados de las tiendas tal como se muestran (filtrados y ordenados), para descargarlos
 // Consultas y opciones por favorito (el objeto, porque un producto puede estar en varias listas)
 const pendientes = new Map();
 const { equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones } = Canasta;
@@ -424,11 +425,13 @@ function pintarCats() {
     .map(([c, n]) => `<button type="button" data-c="${c}" aria-pressed="${c === CAT}">${n}</button>`).join("");
   $("cats").hidden = false;
 }
+// Resultados del catálogo en el orden de la pantalla (orden por encabezado si se eligió); los usa también «Descargar Excel»
+const resultadosCatalogo = () => ordenarTabla("tabla", filtrar(), (it, c) => c === "n" ? it.n : c === "pu" ? (it.pu > 0 ? it.pu : null) : it.t.find(x => D.supers[x[0]] === c.slice(2))?.[1]);
 function render() {
   if (!D) return;
   const S = D.supers;
   // Orden por encabezado (si se eligió): se aplica a todo el resultado, antes de mostrar los primeros
-  const r = ordenarTabla("tabla", filtrar(), (it, c) => c === "n" ? it.n : c === "pu" ? (it.pu > 0 ? it.pu : null) : it.t.find(x => D.supers[x[0]] === c.slice(2))?.[1]);
+  const r = resultadosCatalogo();
   const q = $("q").value.trim();
   // Con la búsqueda vacía se ven las mayores diferencias del catálogo
   $("cattit").textContent = q ? "En el catálogo guardado" : $("ord").value === "dif" ? "Mayores diferencias entre tiendas" : "Todo el catálogo";
@@ -436,6 +439,7 @@ function render() {
   $("count").textContent = (r.length ? `${r.length} producto(s)` : "") + faltan;
   // Si ya se buscó en las tiendas y el catálogo no tiene nada, la sección vacía no se muestra
   $("seccat").hidden = !r.length && !$("secvivo").hidden;
+  $("expcat").hidden = !r.length;
   const vis = r.slice(0, limite);
   visiblesSel.tabla = vis.map(x => ({ tipo: "item", x }));
   let h = `<thead><tr>${enc("tabla", "n", "Producto", "t", vis.length ? casillaTodos("tabla", vis.map(x => claveSel("item", x))) : "")}${S.map(s => enc("tabla", "s:" + s, s, "n")).join("")}${enc("tabla", "pu", "Por unidad", "n")}${enc("tabla", "fav", "Fav.")}</tr></thead><tbody>`;
@@ -493,6 +497,7 @@ function pintarVivo() {
   const etq = x => x.porCodigo ? `<span class="tag">${TAG.ean}</span>` : x.porEquivalencia ? `<span class="tag">${TAG.manual}</span>` : codigoRV && x.coincide ? `<span class="tag">${TAG.nombre}</span>` : "";
   const min = r.length ? Math.min(...r.map(x => x.precio)) : 0, conFotos = RV.some(x => fotoOk(x.img));
   visiblesSel.tv = r.map(x => ({ tipo: "vivo", x }));
+  ultimoVivo = r; $("expvivo").hidden = !r.length;
   $("tv").innerHTML = r.length
     ? `<thead><tr>${enc("tv", "n", "Producto", "t", casillaTodos("tv", r.map(x => claveSel("vivo", x))))}${enc("tv", "tienda", "Tienda", "t")}${enc("tv", "precio", "Precio", "n")}${enc("tv", "pu", "Por unidad", "n")}${enc("tv", "fav", "Fav.")}</tr></thead><tbody>` + r.map(x => `<tr${SEL.has(claveSel("vivo", x)) ? ` class="elegida"` : ""}>
         <td><div class="pfila">${casillaSel("vivo", x, x.nombre)}${conFotos ? foto(x.img, x.c) : ""}<div>${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></div></div></td>
@@ -854,6 +859,21 @@ function descargar(nombre, datos, tipo) {
 }
 $("favxlsx").onclick = () => descargar(archivo() + ".xlsx", Exportar.xlsx(ACTIVA.nombre, nota(), Exportar.tablaLista(FAV, tiendasFav(), tam)),
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+// Resultados de la búsqueda: todos los que pasan la búsqueda y los filtros (no solo los que se ven), en el mismo orden
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const nombreBusqueda = q => (norm(q).replace(/[^a-z0-9ñ]+/g, "-").replace(/^-|-$/g, "") || "todo").slice(0, 40);
+const filtrosTexto = () => [CAT ? `Categoría: ${NOMBRES_CATEGORIA[CAT]}` : ""].filter(Boolean).join(" · ");
+$("expcat").onclick = () => {
+  if (!D) return;
+  const q = $("q").value.trim(), r = resultadosCatalogo();
+  const nota = `Canasta SV · catálogo del ${fechaLarga(D.actualizado)} · ${q ? `búsqueda «${q}»` : "sin búsqueda"}${filtrosTexto() ? " · " + filtrosTexto() : ""}${$("comp").checked ? " · solo en 2 o más tiendas" : ""} · ${r.length} producto(s). Precios en USD de las tiendas en línea.`;
+  descargar(`resultados-catalogo-${nombreBusqueda(q)}-${hoy()}.xlsx`, Exportar.xlsx("Resultados del catálogo", nota, Exportar.tablaCatalogo(r, D.supers, tam, it => NOMBRES_CATEGORIA[it.c] || "")), XLSX);
+};
+$("expvivo").onclick = () => {
+  const r = ultimoVivo;
+  const nota = `Canasta SV · consultado en las tiendas ${fechaRV ? new Date(fechaRV).toLocaleString("es-SV", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : ""} · búsqueda «${busquedaRV}»${filtrosTexto() ? " · " + filtrosTexto() : ""} · ${r.length} resultado(s). Precios en USD; pueden variar en sala.`;
+  descargar(`resultados-tiendas-${nombreBusqueda(busquedaRV)}-${hoy()}.xlsx`, Exportar.xlsx("Resultados de las tiendas", nota, Exportar.tablaVivo(r, tam, x => NOMBRES_CATEGORIA[x.c] || "")), XLSX);
+};
 $("favpdf").onclick = () => {
   const t = Exportar.tablaLista(FAV, tiendasFav(), tam);
   const celda = (v, i) => typeof v === "number" && i !== 3 ? fmt(v) : esc(String(v));

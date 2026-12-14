@@ -1,4 +1,4 @@
-/* Exportación de una lista: tabla para imprimir (PDF) y archivo de Excel (.xlsx). Sin dependencias. */
+/* Exportación de una lista o de los resultados de búsqueda: tabla para imprimir (PDF) y archivo de Excel (.xlsx). Sin dependencias. */
 (function (root) {
   const C = typeof module !== "undefined" && module.exports ? require("./comparador.js") : root.Canasta;
   const COL_CANTIDAD = 3;
@@ -29,26 +29,52 @@
     return { cabecera, filas, pie };
   }
 
+  // Resultados del catálogo guardado (todos los que pasan la búsqueda y los filtros, no solo los visibles).
+  // formatos: cómo se escribe cada columna en Excel ("" texto o número normal, "moneda", "pct").
+  function tablaCatalogo(items, supers, presentacion = () => "", categoria = () => "") {
+    const cabecera = ["Producto", "Marca", "Presentación", "Categoría", ...supers, "Más barato en", "Diferencia entre tiendas", "Precio por unidad", "Por"];
+    const filas = items.map(it => {
+      const ps = it.t.map(e => e[1]), min = Math.min(...ps), max = Math.max(...ps);
+      return [it.n || "", it.m || "", presentacion(it), categoria(it), ...supers.map((_, si) => it.t.find(e => e[0] === si)?.[1] ?? ""),
+        it.t.length ? it.t.filter(e => e[1] === min).map(e => supers[e[0]]).join(", ") : "", it.t.length > 1 ? (max - min) / min : "",
+        it.pu > 0 ? it.pu : "", it.pu > 0 ? it.pl || "" : ""];
+    });
+    const formatos = cabecera.map((_, i) => i >= 4 && i < 4 + supers.length || i === cabecera.length - 2 ? "moneda" : i === cabecera.length - 3 ? "pct" : "");
+    return { cabecera, filas, pie: [], formatos };
+  }
+  // Resultados de «Buscar en las tiendas»: una fila por producto y tienda, con oferta, precio anterior y enlace
+  function tablaVivo(rs, presentacion = () => "", categoria = () => "") {
+    const cabecera = ["Producto", "Marca", "Presentación", "Categoría", "Tienda", "Precio", "Precio anterior", "Oferta", "Precio por unidad", "Por", "Coincide con la búsqueda", "Enlace"];
+    const filas = rs.map(x => [x.nombre || "", x.marca || "", presentacion(x), categoria(x), x.tienda || "", C.precioValido(x.precio) ? x.precio : "",
+      x.antes > x.precio ? x.antes : "", C.leerPromo(x.promo) ? x.promo : "", x.pu > 0 ? x.pu : "", x.pu > 0 ? x.pl || "" : "", x.coincide === false ? "No" : "Sí", x.url || ""]);
+    return { cabecera, filas, pie: [], formatos: cabecera.map((c, i) => [5, 6, 8].includes(i) ? "moneda" : "") };
+  }
+
   // ---------- Excel: libro mínimo en formato .xlsx (ZIP sin compresión) ----------
   const xml = s => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
     .replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const columna = i => (i >= 26 ? columna(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
-  // Estilos: 0 normal, 1 moneda, 2 negrita
-  function celda(v, fila, col, negrita) {
+  // Estilos: 0 normal, 1 moneda, 2 negrita, 3 porcentaje
+  function celda(v, fila, col, negrita, formatos) {
     const r = columna(col) + fila;
-    if (typeof v === "number") return `<c r="${r}" s="${col === COL_CANTIDAD ? 0 : 1}"><v>${v}</v></c>`;
+    const estilo = !formatos ? (col === COL_CANTIDAD ? 0 : 1) : formatos[col] === "moneda" ? 1 : formatos[col] === "pct" ? 3 : 0;
+    if (typeof v === "number") return `<c r="${r}" s="${estilo}"><v>${v}</v></c>`;
     if (v === "" || v == null) return "";
     return `<c r="${r}" t="inlineStr"${negrita ? ' s="2"' : ""}><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
   }
   function hoja(titulo, nota, tabla) {
     const filas = [[titulo], [nota], [], tabla.cabecera, ...tabla.filas, [], ...tabla.pie];
     const negritas = new Set([1, 4, ...tabla.pie.map((_, i) => 6 + tabla.filas.length + i)]);
-    const anchos = tabla.cabecera.map((_, i) => i === 0 ? 42 : i === tabla.cabecera.length - 1 ? 22 : i < COL_CANTIDAD ? 16 : 14);
+    // Ancho según el texto más largo de cada columna (entre 8 y 50 caracteres)
+    const anchos = tabla.cabecera.map((_, i) => Math.min(50, Math.max(8, ...[tabla.cabecera, ...tabla.filas].map(f => typeof f[i] === "number" ? 10 : String(f[i] ?? "").length + 2))));
+    // Autofiltro en el encabezado (fila 4) sobre las filas de datos, y el encabezado fijo al desplazarse
+    const filtro = `A4:${columna(tabla.cabecera.length - 1)}${4 + Math.max(1, tabla.filas.length)}`;
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
       `<cols>${anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>` +
-      filas.map((f, i) => `<row r="${i + 1}">${f.map((v, c) => celda(v, i + 1, c, negritas.has(i + 1) && (i + 1 === 4 || c === 0 || i === 0))).join("")}</row>`).join("") +
-      "</sheetData></worksheet>";
+      filas.map((f, i) => `<row r="${i + 1}">${f.map((v, c) => celda(v, i + 1, c, negritas.has(i + 1) && (i + 1 === 4 || c === 0 || i === 0), tabla.formatos)).join("")}</row>`).join("") +
+      `</sheetData><autoFilter ref="${filtro}"/></worksheet>`;
   }
   const ESTILOS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
     '<numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0.00"/></numFmts>' +
@@ -56,9 +82,10 @@
     '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
     '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
-    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+    '<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   function xlsx(titulo, nota, tabla) {
     const nombreHoja = xml(titulo.replace(/[\[\]:*?\/\\]/g, " ").trim().slice(0, 31) || "Lista");
@@ -70,7 +97,8 @@
         '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
         '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
       "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-      "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="${nombreHoja}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="${nombreHoja}" sheetId="1" r:id="rId1"/></sheets>` +
+        `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${nombreHoja.replace(/'/g, "''")}'!$A$4:$${columna(tabla.cabecera.length - 1)}$${4 + Math.max(1, tabla.filas.length)}</definedName></definedNames></workbook>`,
       "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`,
       "xl/styles.xml": ESTILOS,
       "xl/worksheets/sheet1.xml": hoja(titulo, nota, tabla)
@@ -101,7 +129,7 @@
     return out;
   }
 
-  const api = { tablaLista, xlsx };
+  const api = { tablaLista, tablaCatalogo, tablaVivo, xlsx };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Exportar = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

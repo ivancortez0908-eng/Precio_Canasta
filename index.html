@@ -49,6 +49,8 @@ button.pri{background:var(--marca);color:#fff}button.pri:hover{background:var(--
 .subbarra{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:4px 4px 0}.subbarra h2{flex:1;margin:0;font-size:1rem;font-weight:600;min-width:200px}
 /* filtros compactos de una sección: casilla y orden como etiquetas redondas */
 .subbarra select,.subbarra label.chk{padding:5px 12px;border:1px solid var(--borde);border-radius:999px;background:var(--surf);font-size:.88rem}.subbarra select{width:auto;padding-right:8px}
+/* descargar los resultados: etiqueta redonda como los filtros de la sección */
+.subbarra .expbtn{padding:5px 12px;border:1px solid var(--borde);border-radius:999px;background:var(--surf);font-size:.88rem;font-weight:600;color:var(--marca)}.subbarra .expbtn:hover{background:var(--btn)}
 .subbarra label.chk{gap:6px;cursor:pointer;white-space:nowrap}.subbarra label.chk input{margin:0;accent-color:var(--marca)}
 :focus-visible{outline:3px solid var(--marca);outline-offset:2px}
 /* tablas con encabezado y primera columna fijos */
@@ -222,7 +224,7 @@ a.chip{text-decoration:none}
   .tabs button{position:relative}.tabs button .badge{position:absolute;top:5px;left:calc(50% + 6px);font-size:.7rem}
   body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
   .selbar{bottom:calc(68px + env(safe-area-inset-bottom))}.selbar button{min-height:44px}
-  .subbarra>h2,.subbarra .titulo{min-width:100%}.subbarra .titulo h2{min-width:0}.infobtn{flex:none;width:44px;height:44px;border-width:10px}.subbarra select,.subbarra label.chk{min-height:44px}.subbarra select{max-width:100%}
+  .subbarra>h2,.subbarra .titulo{min-width:100%}.subbarra .titulo h2{min-width:0}.infobtn{flex:none;width:44px;height:44px;border-width:10px}.subbarra select,.subbarra label.chk,.subbarra .expbtn{min-height:44px}.subbarra select{max-width:100%}
   #fbuscar{flex-wrap:nowrap}#fbuscar input{min-width:0}.scanbtn{flex:none;width:44px;padding:0}
   /* zonas táctiles de 44 px en celular */
   main button,main select,main input[type=search],.qty,dialog button,.ayuda button{min-height:44px}
@@ -272,6 +274,7 @@ a.chip{text-decoration:none}
           <option value="pu">Más barato por unidad</option>
           <option value="precio">Precio más bajo</option>
         </select>
+        <button type="button" id="expvivo" class="expbtn" aria-label="Descargar Excel de los resultados de las tiendas"><span class="larga">Descargar </span>Excel</button>
       </div>
       <p class="msg" id="estvb" aria-live="polite" hidden></p>
       <div class="infopanel" id="infopanel" hidden>
@@ -289,7 +292,8 @@ a.chip{text-decoration:none}
           <option value="dif" selected>Mayor diferencia</option>
           <option value="pu">Precio por unidad</option>
           <option value="n">Nombre (A-Z)</option>
-        </select></div>
+        </select>
+        <button type="button" id="expcat" class="expbtn" aria-label="Descargar Excel de los resultados del catálogo"><span class="larga">Descargar </span>Excel</button></div>
       </div>
       <p class="msg" id="count" aria-live="polite"></p>
       <div class="wrap solo-escritorio"><table id="tabla"></table></div>
@@ -403,9 +407,9 @@ a.chip{text-decoration:none}
 <section id="imprimir" aria-hidden="true"></section>
 
 <!-- ?v= obliga al navegador a descargar los archivos nuevos junto con esta página: súbelo al cambiar cualquiera de ellos -->
-<script src="config.js?v=2026-12-14-i"></script>
-<script src="comparador.js?v=2026-12-14-i"></script>
-<script src="exportar.js?v=2026-12-14-i"></script>
-<script src="app.js?v=2026-12-14-i"></script>
+<script src="config.js?v=2026-12-14-j"></script>
+<script src="comparador.js?v=2026-12-14-j"></script>
+<script src="exportar.js?v=2026-12-14-j"></script>
+<script src="app.js?v=2026-12-14-j"></script>
 </body>
 </html>
