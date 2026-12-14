@@ -50,7 +50,7 @@ const server = http.createServer((req, res) => {
     assert.deepEqual(await page.evaluate(() => [1, 2].map(i => [document.querySelector('#tab' + i).getAttribute('aria-controls'), document.querySelector('#tab' + i).tabIndex,
       document.querySelector('#p' + i).getAttribute('role')])), [['p1', 0, 'tabpanel'], ['p2', -1, 'tabpanel']]);
     // Página principal: un solo buscador, sugerencias y mayores diferencias; fecha del catálogo junto al buscador
-    assert.deepEqual((await page.getByRole('tab').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')), ['Buscar', 'Mi lista 0']);
+    assert.deepEqual((await page.getByRole('tab').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')), ['Buscar', 'Mi lista 0', 'Grupos 0']);
     // Página principal sin texto de más: sin sugerencias ni tarjeta de la lista
     assert.equal(await page.locator('#sug, #ilista').count(), 0);
     assert.equal(await page.locator('#secvivo').isVisible(), false);
@@ -322,6 +322,23 @@ const server = http.createServer((req, res) => {
     assert.equal(await pv.locator('#selbar').isVisible(), false);
     const guardadas = await pv.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-listas-v1')).listas.map(l => [l.nombre, l.items.length]));
     assert.deepEqual(guardadas.find(l => l[0] === 'Semanal'), ['Semanal', 2]);
+    // Agrupar variantes: los mismos resultados forman un grupo con lo más barato por unidad y en cada tienda
+    await pv.getByRole('tab', { name: /Buscar/ }).click();
+    await pv.locator('#tv').getByRole('checkbox', { name: 'Seleccionar todos los que se ven' }).check();
+    await pv.getByRole('button', { name: 'Agrupar variantes' }).click();
+    const dg = pv.getByRole('dialog', { name: 'Agrupar variantes' });
+    assert.equal(await dg.getByRole('textbox', { name: 'Nombre del grupo nuevo' }).inputValue(), 'Leche entera 1 L');
+    assert.equal(await dg.getByRole('radio', { name: 'Grupo nuevo' }).isChecked(), true);
+    await dg.getByRole('button', { name: 'Guardar' }).click();
+    assert.equal(await pv.getByRole('tab', { name: /Grupos/ }).getAttribute('aria-selected'), 'true');
+    assert.equal(await pv.locator('#tgrupo tbody tr').count(), 2);
+    assert.match(await pv.locator('#gresumen').innerText(), /Más barato por L: Leche entera Salud 1 L Salud en Super Selectos, \$2\.00 por L \(\$1\.75\)/);
+    assert.match(await pv.locator('#gresumen').innerText(), /En cada tienda: Super Selectos[^]*Walmart/);
+    assert.match(await pv.locator('#ng').innerText(), /^1$/);
+    if (process.env.CANASTA_CAPTURAS) await pv.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'grupos-escritorio.png') });
+    await pv.locator('#tgrupo').getByRole('button', { name: /Quitar .* de Walmart del grupo/ }).click();
+    assert.equal(await pv.locator('#tgrupo tbody tr').count(), 1);
+    assert.equal(await pv.evaluate(() => JSON.parse(localStorage.getItem('canasta-sv-grupos-v1')).grupos[0].items.length), 1);
     await pv.close();
     assert.deepEqual(errores, []);
     console.log('Interfaz verificada: búsqueda → guardar en dos listas → cantidades → Excel y PDF → móvil → persistencia → quitar → cambiar de lista.');

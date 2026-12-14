@@ -240,7 +240,7 @@ const actualizarViejos = () => { if (window.API_VIVO) actualizarItems(FAV.filter
 // Al cargar datos nuevos, actualiza los precios de los favoritos (por producto o por enlace de tienda)
 function refrescarFavs() {
   todos().forEach(mezclarCatalogo);
-  guardar();
+  guardar(); refrescarGrupos();
 }
 
 // ---------- Catálogo ----------
@@ -446,6 +446,130 @@ function cambiarSel(e) {
   render(); pintarVivo(); pintarSel();
   return true;
 }
+
+// ---------- Grupos de variantes (pestaña Grupos) ----------
+// Un grupo reúne el mismo producto en sus variantes, aunque sean de marcas o presentaciones distintas (p. ej. «Leche entera 1 L»
+// de Salud, Australian y Dos Pinos), para ver cuál conviene. Se arma con los productos seleccionados en Buscar. No consulta
+// tiendas: los precios del catálogo se actualizan solos con cada catálogo nuevo; los de «Buscar en las tiendas» guardan su fecha.
+const CLAVE_GRUPOS = "canasta-sv-grupos-v1";
+let GRUPOS = [], GACTIVO = null;
+try {
+  const d = JSON.parse(localStorage.getItem(CLAVE_GRUPOS) || "null");
+  if (d && Array.isArray(d.grupos)) GRUPOS = d.grupos.filter(g => g && typeof g.id === "string" && Array.isArray(g.items))
+    .map(g => ({ id: g.id, nombre: String(g.nombre || "Grupo").slice(0, 40), items: g.items.filter(v => v && v.k && precioValido(v.precio)) }));
+  GACTIVO = GRUPOS.find(g => g.id === d?.activo) || GRUPOS[0] || null;
+} catch {}
+const guardarGrupos = () => { try { localStorage.setItem(CLAVE_GRUPOS, JSON.stringify({ activo: GACTIVO?.id, grupos: GRUPOS })); } catch {} $("ng").textContent = GRUPOS.length; };
+// Variantes de un producto seleccionado: del catálogo, una por tienda; de las tiendas, la del resultado
+function variantesDe(o) {
+  if (o.tipo === "item") return o.x.t.map(e => ({ k: `c:${D.supers[e[0]]}|${e[7] || e[2]}`, tienda: D.supers[e[0]], id: e[7] || "", nombre: e[4] || o.x.n, marca: o.x.m || e[5] || "",
+    q: o.x.q, u: o.x.u, precio: e[1], pu: e[3] > 0 ? e[3] : null, pl: o.x.pl || "", url: e[2] || "", img: o.x.img || "", f: D.actualizado, src: "cat" }));
+  const x = o.x;
+  return [{ k: "v:" + x.id, tienda: x.tienda, id: x.pid || "", nombre: x.nombre, marca: x.marca || "", q: x.q, u: x.u, precio: x.precio, pu: x.pu > 0 ? x.pu : null,
+    pl: x.pl || "", url: x.url || "", img: x.img || "", f: fechaRV, src: "vivo", promo: x.promo || null }];
+}
+// Nombre sugerido: las palabras que tienen en común todos los seleccionados (sin marcas), o el inicio del primero
+function nombreSugerido(xs) {
+  const nombres = xs.map(o => o.tipo === "item" ? o.x.n : o.x.nombre), marcas = new Set(xs.map(o => norm(o.tipo === "item" ? o.x.m : o.x.marca)));
+  const palabras = nombres.map(n => n.split(/\s+/));
+  const comunes = palabras[0].filter(w => !marcas.has(norm(w)) && palabras.every(p => p.some(y => norm(y) === norm(w))));
+  return (comunes.length ? comunes.join(" ") : palabras[0].slice(0, 3).join(" ")).slice(0, 40);
+}
+// Con cada catálogo nuevo, las variantes del catálogo toman el precio de ese día (por tienda e ID o enlace)
+function refrescarGrupos() {
+  if (!D || D.ejemplo) return;
+  const por = new Map();
+  for (const it of D.items) for (const e of it.t) por.set(`c:${D.supers[e[0]]}|${e[7] || e[2]}`, e);
+  for (const g of GRUPOS) for (const v of g.items) {
+    const e = v.src === "cat" && por.get(v.k);
+    if (e && (!v.f || v.f <= D.actualizado)) Object.assign(v, { precio: e[1], pu: e[3] > 0 ? e[3] : v.pu, f: D.actualizado });
+  }
+  guardarGrupos();
+}
+let porAgrupar = null;
+function abrirGrupo(xs) {
+  porAgrupar = xs;
+  const n = xs.reduce((a, o) => a + variantesDe(o).length, 0);
+  $("dgprod").textContent = `${xs.length} producto(s) seleccionado(s)${n > xs.length ? ` (${n} precios por tienda)` : ""}. Elige un grupo o crea uno nuevo.`;
+  $("dgopts").innerHTML = GRUPOS.map(g => `<label><input type="radio" name="dgr" value="${esc(g.id)}"${g === GACTIVO ? " checked" : ""}><span>${esc(g.nombre)} <small>(${g.items.length})</small></span></label>`).join("") +
+    `<label><input type="radio" name="dgr" value=""${GRUPOS.length ? "" : " checked"}><span>Grupo nuevo</span></label>`;
+  $("dgnombre").value = nombreSugerido(xs);
+  const d = $("dgrupo");
+  if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute("open", "");
+}
+const nuevoElegido = () => ($("dgopts").querySelector?.("input:checked")?.value || "") === "";
+$("dgnombre").oninput = () => { const r = [...($("dgopts").querySelectorAll?.("input") || [])].find(x => x.value === ""); if (r) r.checked = true; };
+$("dgcancelar").onclick = () => { porAgrupar = null; $("dgrupo").close?.(); };
+$("dgrupo").onclose = () => { porAgrupar = null; };
+$("dgguardar").onclick = () => {
+  if (!porAgrupar) return;
+  let g;
+  if (nuevoElegido()) {
+    const nombre = $("dgnombre").value.trim();
+    if (!nombre) { $("dgnombre").focus(); return; }
+    g = { id: "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nombre: nombre.slice(0, 40), items: [] };
+    GRUPOS.push(g);
+  } else g = GRUPOS.find(x => x.id === $("dgopts").querySelector("input:checked").value);
+  if (!g) return;
+  const ks = new Set(g.items.map(v => v.k));
+  for (const o of porAgrupar) for (const v of variantesDe(o)) if (precioValido(v.precio) && !ks.has(v.k)) { g.items.push(v); ks.add(v.k); }
+  GACTIVO = g; guardarGrupos();
+  porAgrupar = null; $("dgrupo").close?.();
+  SEL.clear(); pintarSel(); render(); pintarVivo();
+  pestana(3);
+};
+// Vista del grupo: lo más barato por unidad, el precio más bajo y lo más barato en cada tienda; tabla de variantes
+function pintarGrupos() {
+  $("ng").textContent = GRUPOS.length;
+  $("gsel").innerHTML = GRUPOS.map(g => `<option value="${esc(g.id)}"${g === GACTIVO ? " selected" : ""}>${esc(g.nombre)} (${g.items.length})</option>`).join("");
+  $("gsel").disabled = $("gmenu").disabled = !GRUPOS.length;
+  const g = GACTIVO, vs = g ? [...g.items] : [];
+  $("gres").hidden = !vs.length;
+  if (!g) { $("gmsg").textContent = "Aún no tienes grupos. En Buscar, marca la casilla de las variantes de un producto (de cualquier marca) y toca «Agrupar variantes»."; $("tgrupo").innerHTML = $("mgrupo").innerHTML = ""; return; }
+  $("gmsg").textContent = vs.length ? `${vs.length} variante(s) en «${g.nombre}».` : `«${g.nombre}» está vacío. Agrega variantes desde Buscar.`;
+  // El precio por unidad solo se compara entre variantes con la misma unidad (la más común del grupo)
+  const cuenta = {}; vs.forEach(v => { if (v.pu > 0) cuenta[v.pl] = (cuenta[v.pl] || 0) + 1; });
+  const pl = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0];
+  const comparable = v => v.pu > 0 && v.pl === pl;
+  vs.sort((a, b) => (comparable(b) - comparable(a)) || (comparable(a) ? a.pu - b.pu : 0) || a.precio - b.precio);
+  const minPu = Math.min(...vs.filter(comparable).map(v => v.pu)), minP = Math.min(...vs.map(v => v.precio));
+  const nom = v => `${esc(v.nombre)}${v.marca ? ` <span class="marca">${esc(v.marca)}</span>` : ""}`;
+  const porTienda = {};
+  for (const v of vs) { const a = porTienda[v.tienda]; if (!a || (comparable(v) && (!comparable(a) || v.pu < a.pu)) || (!comparable(a) && !comparable(v) && v.precio < a.precio)) porTienda[v.tienda] = v; }
+  const mpu = vs.find(v => comparable(v) && v.pu === minPu), mp = vs.find(v => v.precio === minP);
+  $("gresumen").innerHTML = (mpu ? `<p class="gmejor">Más barato por ${esc(pl)}: <b>${nom(mpu)}</b> en ${esc(mpu.tienda)}, ${fpu(mpu.pu)} por ${esc(pl)} (${fmt(mpu.precio)}).</p>` : "") +
+    (mp && mp !== mpu ? `<p>Precio más bajo: ${nom(mp)} en ${esc(mp.tienda)}, ${fmt(mp.precio)}.</p>` : "") +
+    `<p class="msg">En cada tienda: ${Object.entries(porTienda).map(([t, v]) => `${esc(t)} ${comparable(v) ? `${fpu(v.pu)} por ${esc(pl)}` : fmt(v.precio)} (${esc(v.marca || v.nombre)})`).join(" · ")}</p>`;
+  const precio = v => v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${fmt(v.precio)}</a>` : fmt(v.precio);
+  $("tgrupo").innerHTML = `<thead><tr><th>Variante</th><th>Tienda</th><th>Precio</th><th>Por unidad</th><th>Fecha</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>` +
+    vs.map(v => `<tr><td><div class="pfila">${foto(v.img, categoria(v.nombre))}<div>${esc(v.nombre)}<small>${v.marca ? `<span class="marca">${esc(v.marca)}</span>` : "Marca no indicada"}${tam(v) ? " · " + tam(v) : ""}</small></div></div></td>` +
+      `<td><span class="store">${esc(v.tienda)}</span></td>` +
+      `<td class="${v.precio === minP && vs.length > 1 ? "best" : ""}">${v.precio === minP && vs.length > 1 ? barato(precio(v)) : precio(v)}</td>` +
+      `<td class="${comparable(v) && v.pu === minPu && vs.length > 1 ? "best" : ""}">${v.pu > 0 ? `${(comparable(v) && v.pu === minPu && vs.length > 1 ? barato : h => h)(fpu(v.pu))}<small>por ${esc(v.pl)}</small>` : "—"}</td>` +
+      `<td><small class="f">${v.f ? "al " + fecha(v.f) : ""}${v.src === "cat" ? " · catálogo" : ""}</small></td>` +
+      `<td><button class="rm" data-a="gquitar" data-k="${esc(v.k)}" aria-label="Quitar ${esc(v.nombre)} de ${esc(v.tienda)} del grupo">Quitar</button></td></tr>`).join("") + "</tbody>";
+  $("mgrupo").innerHTML = vs.map(v => `<article class="mitem"><div class="mfila confoto">${foto(v.img, categoria(v.nombre))}<span class="mnom">${esc(v.nombre)}<small>${v.marca ? `<span class="marca">${esc(v.marca)}</span>` : "Marca no indicada"}${tam(v) ? " · " + tam(v) : ""}</small></span>` +
+    `<button class="rm" data-a="gquitar" data-k="${esc(v.k)}" aria-label="Quitar ${esc(v.nombre)} de ${esc(v.tienda)} del grupo">Quitar</button>` +
+    `<span class="mprecios">${chip(v.tienda, v.precio, (comparable(v) ? v.pu === minPu : v.precio === minP) && vs.length > 1, "", v.url)}</span>` +
+    `<span class="mpu">${v.pu > 0 ? `<small>${fpu(v.pu)} por ${esc(v.pl)}</small>` : ""}<small class="f">${v.f ? "al " + fecha(v.f) : ""}</small></span></div></article>`).join("");
+}
+$("tgrupo").onclick = e => {
+  const b = e.target.closest("button[data-a=gquitar]"); if (!b || !GACTIVO) return;
+  GACTIVO.items = GACTIVO.items.filter(v => v.k !== b.dataset.k); guardarGrupos(); pintarGrupos();
+};
+$("mgrupo").onclick = e => $("tgrupo").onclick(e);
+$("gsel").onchange = e => { GACTIVO = GRUPOS.find(g => g.id === e.target.value) || GACTIVO; guardarGrupos(); pintarGrupos(); };
+const menuGrupo = abrir => { $("gacciones").hidden = !abrir; $("gmenu").setAttribute("aria-expanded", abrir); if (abrir) $("gacciones").querySelector("button")?.focus(); };
+$("gmenu").onclick = () => menuGrupo($("gacciones").hidden);
+$("gacciones").onkeydown = e => { if (e.key === "Escape") { menuGrupo(false); $("gmenu").focus(); } };
+document.addEventListener?.("click", e => { if (!$("gacciones").hidden && !e.target.closest?.("#gmenu, #gacciones")) menuGrupo(false); });
+$("grenombrar").onclick = () => { menuGrupo(false); const n = GACTIVO && prompt("Nuevo nombre del grupo:", GACTIVO.nombre); if (n && n.trim()) { GACTIVO.nombre = n.trim().slice(0, 40); guardarGrupos(); pintarGrupos(); } };
+$("gborrar").onclick = () => {
+  menuGrupo(false);
+  if (!GACTIVO || !confirm(`¿Eliminar el grupo «${GACTIVO.nombre}»?`)) return;
+  GRUPOS = GRUPOS.filter(g => g !== GACTIVO); GACTIVO = GRUPOS[0] || null; guardarGrupos(); pintarGrupos();
+};
+$("selagrupar").onclick = () => { if (SEL.size) abrirGrupo([...SEL.values()]); };
 
 // ---------- Cuadro «Guardar en una lista» (se abre con la ☆) ----------
 // Las casillas y las listas nuevas quedan pendientes: «Guardar» las aplica; «Cancelar» o Esc cierran sin cambiar nada.
@@ -665,18 +789,20 @@ $("aenviar").onclick = async () => {
 
 // ---------- Pestañas y eventos ----------
 function pestana(n) {
-  for (const i of [1, 2]) { $("p" + i).hidden = i !== n; $("tab" + i).setAttribute("aria-selected", i === n); $("tab" + i).tabIndex = i === n ? 0 : -1; }
+  for (const i of [1, 2, 3]) { $("p" + i).hidden = i !== n; $("tab" + i).setAttribute("aria-selected", i === n); $("tab" + i).tabIndex = i === n ? 0 : -1; }
   if (n === 1) { render(); pintarVivo(); }
   // Al abrir Mi lista se consultan los productos que no se actualizaron hoy
   if (n === 2) { pintarFav(); actualizarViejos(); }
+  if (n === 3) pintarGrupos();
 }
 $("tab1").onclick = () => pestana(1);
 $("tab2").onclick = () => pestana(2);
+$("tab3").onclick = () => pestana(3);
 document.querySelector(".tabs").onkeydown = e => {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
   e.preventDefault();
-  const actual = [1, 2].find(i => $("tab" + i).getAttribute("aria-selected") === "true");
-  const siguiente = e.key === "Home" ? 1 : e.key === "End" ? 2 : actual === 1 ? 2 : 1;
+  const actual = [1, 2, 3].find(i => $("tab" + i).getAttribute("aria-selected") === "true");
+  const siguiente = e.key === "Home" ? 1 : e.key === "End" ? 3 : e.key === "ArrowRight" ? actual % 3 + 1 : (actual + 1) % 3 + 1;
   pestana(siguiente); $("tab" + siguiente).focus();
 };
 $("q").oninput = $("comp").onchange = $("ord").onchange = () => { limite = 60; render(); };
@@ -938,7 +1064,7 @@ $("guia").oncancel = e => { e.preventDefault(); guiaFin(); };
 $("guia").onclose = () => { if (!$("guia").open) guiaFin(); };
 
 contar();
-pintarFav();
+pintarFav(); $("ng").textContent = GRUPOS.length;
 // «Espere…» al centro (está en index.html) hasta que el catálogo carga o falla
 // no-cache: el navegador pregunta siempre si hay un catálogo más nuevo (si no cambió, la respuesta es corta)
 // El catálogo viene en partes: productos.json (en 2 o más tiendas, lo primero que se ve), «resto» (en una sola tienda, se carga

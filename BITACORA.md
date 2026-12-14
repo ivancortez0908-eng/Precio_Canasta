@@ -1,13 +1,16 @@
-# Bitácora — 14 de diciembre de 2026 (seleccionar varios y agregarlos a una lista)
+# Bitácora — 14 de diciembre de 2026 (seleccionar varios y agrupar variantes)
 
 ## Cambios
-- Cada producto del catálogo y de «En las tiendas ahora» tiene una casilla junto al nombre (en celular, junto a la ☆). En computadora, la casilla del encabezado selecciona o quita todos los que se ven. Las filas elegidas se marcan en verde.
-- Con algo elegido aparece abajo la barra `#selbar` con «N producto(s) seleccionado(s) · Quitar selección · Agregar a una lista». Esta abre el mismo cuadro «Guardar en una lista» en modo varios: las casillas empiezan vacías y solo agregan. Se puede crear una lista nueva ahí mismo, y lo que ya estaba en una lista no se repite ni se quita.
-- Los productos agregados se consultan después **uno a la vez** (`actualizarItems`), no todos de golpe, para no cargar las tiendas.
+- Cada producto del catálogo y de «En las tiendas ahora» tiene una casilla junto al nombre (en celular, junto a la ☆). La casilla del encabezado selecciona lo que se ve y las filas elegidas se marcan en verde.
+- Con algo elegido aparece abajo la barra `#selbar`: «N seleccionado(s) · Quitar selección · Agregar a una lista · **Agrupar variantes**».
+- **Grupos de variantes** (pestaña nueva «Grupos», la tercera): un grupo reúne el mismo producto en sus variantes, incluso de marcas o presentaciones distintas («Leche entera 1 L» de Salud, Australian…). El cuadro `#dgrupo` deja elegir un grupo existente o crear uno nuevo, con un nombre sugerido a partir de las palabras comunes sin marcas. Un producto del catálogo entra con una variante por tienda.
+- La pestaña muestra lo más barato por unidad (solo entre variantes con la misma unidad, la más común del grupo), el precio más bajo, lo más barato en cada tienda y la tabla de variantes con «Quitar». Se guarda en `canasta-sv-grupos-v1`.
+- **Sin consultas a las tiendas:** las variantes del catálogo toman el precio de cada catálogo nuevo (`refrescarGrupos`); las de «Buscar en las tiendas» conservan su precio y su fecha.
+- «Agregar a una lista» (favoritos) sigue disponible para varios a la vez. Solo agrega, sin repetir, y consulta los productos uno a la vez.
 
 ## Validación
 - `node --test tests/canasta.test.cjs`: 53 pruebas.
-- `node tests/interfaz.cjs`: nuevo paso que busca en las tiendas, selecciona todos con el encabezado, quita y vuelve a poner uno, crea la lista «Semanal» desde el cuadro y comprueba que guardó los 2 productos y que la barra se oculta. Capturas de escritorio y celular revisadas.
+- `node tests/interfaz.cjs`: selecciona todo, crea la lista «Semanal» con 2 productos; vuelve a seleccionar, agrupa con el nombre sugerido «Leche entera 1 L», revisa el resumen, quita una variante y comprueba lo guardado. Capturas de escritorio y celular (3 pestañas abajo) revisadas.
 
 # Bitácora — 17 de noviembre de 2026 (aportes repetidos, issue #46)
 
