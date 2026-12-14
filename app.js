@@ -6,6 +6,11 @@ const fpu = n => "$" + n.toFixed(n < 0.01 ? 4 : n < 0.1 ? 3 : 2);
 const puDe = x => (x.pu > 0 ? x.pu : 1e9);   // para ordenar: sin precio por unidad conocido, al final
 const TAG = { ean: "Mismo código de barras", nombre: "Coincide por nombre y tamaño", manual: "Equivalencia verificada" };
 let CAT = "";   // categoría elegida en #cats ("" = todas)
+// Filtros dentro de los resultados (#ffiltro): «contiene» / «no contiene» un texto; se cumplen todos a la vez.
+// Sin tildes, mayúsculas ni signos: «coca-cola» = «Coca Cola». Aplican al catálogo y a los resultados de las tiendas.
+let FILTROS = [];   // { no: true si es «no contiene», t: texto normalizado, txt: como se escribió }
+const normFiltro = s => " " + norm(s).replace(/[^a-z0-9ñ]+/g, " ").trim() + " ";
+const pasaFiltros = texto => { if (!FILTROS.length) return true; const h = normFiltro(texto); return FILTROS.every(f => h.includes(f.t) !== f.no); };
 let D, limite = 60, RV = [], fechaRV = "", busquedaRV = "", codigoRV = "", ctl, actualizando = false, porGuardar = null, abierto = null, verTodos = false;
 const tiendasConocidas = new Set();
 let ultimoVivo = [];   // resultados de las tiendas tal como se muestran (filtrados y ordenados), para descargarlos
@@ -395,7 +400,7 @@ function filtrar() {
   const cod = codigoDe($("q").value);
   if (cod) return D.items.filter(it => it.b?.includes(cod));
   const ts = norm($("q").value).split(/\s+/).filter(Boolean), c = $("comp").checked, o = $("ord").value;
-  const r = D.items.filter(it => ts.every(t => it.s.includes(t)) && (!c || it.t.length > 1) && (!CAT || it.c === CAT));
+  const r = D.items.filter(it => ts.every(t => it.s.includes(t)) && (!c || it.t.length > 1) && (!CAT || it.c === CAT) && pasaFiltros(it.s));
   if (o === "pu") r.sort((a, b) => puDe(a) - puDe(b));
   if (o === "dif") r.sort((a, b) => dif(b) - dif(a));
   if (o === "n") r.sort((a, b) => a.n.localeCompare(b.n, "es"));
@@ -423,7 +428,7 @@ function pintarCats() {
   const orden = Object.keys(NOMBRES_CATEGORIA).filter(c => hay.has(c));
   $("cats").innerHTML = [["", "Todo"], ...orden.map(c => [c, NOMBRES_CATEGORIA[c]])]
     .map(([c, n]) => `<button type="button" data-c="${c}" aria-pressed="${c === CAT}">${n}</button>`).join("");
-  $("cats").hidden = false;
+  $("cats").hidden = false; $("ffiltro").hidden = false;
 }
 // Resultados del catálogo en el orden de la pantalla (orden por encabezado si se eligió); los usa también «Descargar Excel»
 const resultadosCatalogo = () => ordenarTabla("tabla", filtrar(), (it, c) => c === "n" ? it.n : c === "pu" ? (it.pu > 0 ? it.pu : null) : it.t.find(x => D.supers[x[0]] === c.slice(2))?.[1]);
@@ -436,7 +441,7 @@ function render() {
   // Con la búsqueda vacía se ven las mayores diferencias del catálogo
   $("cattit").textContent = q ? "En el catálogo guardado" : $("ord").value === "dif" ? "Mayores diferencias entre tiendas" : "Todo el catálogo";
   const faltan = D.resto && (q || !$("comp").checked) ? " · cargando los productos de una sola tienda…" : "";
-  $("count").textContent = (r.length ? `${r.length} producto(s)` : "") + faltan;
+  $("count").textContent = (r.length ? `${r.length} producto(s)` : "") + (FILTROS.length ? ` con ${FILTROS.length} filtro(s)` : "") + faltan;
   // Si ya se buscó en las tiendas y el catálogo no tiene nada, la sección vacía no se muestra
   $("seccat").hidden = !r.length && !$("secvivo").hidden;
   $("expcat").hidden = !r.length;
@@ -485,7 +490,7 @@ function notaOferta(v, cant) {
 const sinCat = () => `Ningún resultado de «${NOMBRES_CATEGORIA[CAT]}» en esta búsqueda. Toca «Todo» para verlos todos.`;
 function pintarVivo() {
   // Solo los resultados que contienen al menos 2 palabras de la búsqueda, salvo que la persona pida ver todos
-  let o = $("ordv").value, visibles = RV.filter(x => verTodos || x.coincide), r = visibles.filter(x => !CAT || x.c === CAT), ocultos = RV.length - RV.filter(x => x.coincide).length;
+  let o = $("ordv").value, visibles = RV.filter(x => verTodos || x.coincide), r = visibles.filter(x => (!CAT || x.c === CAT) && pasaFiltros(`${x.nombre} ${x.marca || ""}`)), ocultos = RV.length - RV.filter(x => x.coincide).length;
   $("ocultos").hidden = !ocultos;
   const motivo = codigoRV ? "no son el mismo producto ni uno equivalente" : "no coinciden con 2 palabras de tu búsqueda";
   $("ocultostxt").textContent = verTodos ? `Se muestran también ${ocultos} resultado(s) que ${motivo}. ` : `Se ocultaron ${ocultos} resultado(s) de otros productos (${motivo}). `;
@@ -862,7 +867,7 @@ $("favxlsx").onclick = () => descargar(archivo() + ".xlsx", Exportar.xlsx(ACTIVA
 // Resultados de la búsqueda: todos los que pasan la búsqueda y los filtros (no solo los que se ven), en el mismo orden
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const nombreBusqueda = q => (norm(q).replace(/[^a-z0-9ñ]+/g, "-").replace(/^-|-$/g, "") || "todo").slice(0, 40);
-const filtrosTexto = () => [CAT ? `Categoría: ${NOMBRES_CATEGORIA[CAT]}` : ""].filter(Boolean).join(" · ");
+const filtrosTexto = () => [CAT ? `Categoría: ${NOMBRES_CATEGORIA[CAT]}` : "", ...FILTROS.map(f => `${f.no ? "no contiene" : "contiene"} «${f.txt}»`)].filter(Boolean).join(" · ");
 $("expcat").onclick = () => {
   if (!D) return;
   const q = $("q").value.trim(), r = resultadosCatalogo();
@@ -968,6 +973,25 @@ $("cats").onclick = e => {
   render(); pintarVivo();
 };
 $("mas").onclick = () => { limite += 60; render(); };
+// Filtros: «Agregar filtro» suma uno; cada etiqueta lo quita; «Quitar filtros» los quita todos
+function pintarFiltros() {
+  $("fchips").innerHTML = FILTROS.map((f, i) => `<button type="button" class="fchip${f.no ? " no" : ""}" data-f="${i}" aria-label="Quitar filtro: ${f.no ? "no contiene" : "contiene"} ${esc(f.txt)}">${f.no ? "No contiene" : "Contiene"} «${esc(f.txt)}» <span aria-hidden="true">✕</span></button>`).join("") +
+    (FILTROS.length > 1 ? `<button type="button" class="fchip todos" data-f="todos">Quitar filtros</button>` : "");
+}
+const aplicarFiltros = () => { limite = 60; pintarFiltros(); render(); pintarVivo(); };
+$("ffiltro").onsubmit = e => {
+  e.preventDefault();
+  const txt = $("ftexto").value.trim().slice(0, 40), t = normFiltro(txt).trim(), no = $("ftipo").value === "no";
+  if (!t) { $("ftexto").focus?.(); return; }
+  if (!FILTROS.some(f => f.t === t && f.no === no)) FILTROS.push({ no, t, txt });
+  $("ftexto").value = "";
+  aplicarFiltros();
+};
+$("fchips").onclick = e => {
+  const b = e.target.closest("button[data-f]"); if (!b) return;
+  if (b.dataset.f === "todos") FILTROS = []; else FILTROS.splice(+b.dataset.f, 1);
+  aplicarFiltros(); $("ftexto").focus?.();
+};
 $("tabla").onclick = e => {
   const b = e.target.closest(".star");
   if (b) abrirListas({ tipo: "item", x: D.items[+b.dataset.i] });

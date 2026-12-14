@@ -45,6 +45,17 @@
 - `node --test tests/canasta.test.cjs`: 54 pruebas (nueva: columnas, vacíos sin cero, formatos y autofiltro).
 - `node tests/interfaz.cjs`: descarga ambos Excel. Los abrí con `openpyxl`: autofiltro `A4:J5` y `A4:L6`, panel fijo en `A5`, moneda y porcentaje correctos.
 
+# Bitácora — 14 de diciembre de 2026 (filtros dentro de los resultados)
+
+## Cambios
+- Debajo de las categorías hay una fila de filtros (`#ffiltro`): «Contiene / No contiene» + palabra + «Agregar filtro». Se pueden sumar varios y se cumplen todos a la vez. Cada uno queda como etiqueta («Contiene «light» ✕», verde; «No contiene» en rojo) y el ✕ lo quita. Con 2 o más aparece «Quitar filtros».
+- Aplican al catálogo (nombre, marca y los nombres de cada tienda) y a «En las tiendas ahora» (nombre y marca). No distinguen tildes, mayúsculas ni signos: «coca-cola» = «Coca Cola». El conteo dice «N producto(s) con M filtro(s)».
+- No hacen consultas a las tiendas: solo filtran lo que ya está en la página.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: 54 pruebas (nueva: contiene, no contiene, varios a la vez, tildes y guiones).
+- `node tests/interfaz.cjs`: agrega «No contiene arróz» (catálogo vacío) y «Contiene precisa», quita uno con su etiqueta y luego el otro. Capturas de escritorio y de 360 px revisadas: la fila de filtros cabe en una línea.
+
 # Bitácora — 17 de noviembre de 2026 (aportes repetidos, issue #46)
 
 ## Problema

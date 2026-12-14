@@ -68,6 +68,9 @@ Cada producto del catálogo y de Mi lista tiene el desplegable **Precio en el ti
 ## Grupos de variantes
 Un grupo junta el mismo producto en sus variantes, aunque sean de marcas o presentaciones distintas. Por ejemplo, «Leche entera 1 L» de varias marcas sirve para ver cuál conviene. En **Buscar**, marca la casilla de cada variante y toca **Agrupar variantes**: eliges un grupo o creas uno nuevo. En la pestaña **Grupos** ves lo más barato por libra, litro o unidad, el precio más bajo y lo más barato en cada tienda. No hace consultas nuevas: los precios del catálogo se actualizan con cada catálogo y los de la búsqueda en tiendas guardan su fecha.
 
+## Filtros dentro de los resultados
+Debajo de las categorías elige **Contiene** o **No contiene**, escribe una palabra y toca **Agregar filtro**. Puedes sumar varios, por ejemplo «Contiene leche» y «No contiene light», y se cumplen todos a la vez en el catálogo y en los resultados de las tiendas. No importan tildes, mayúsculas ni guiones. Toca la etiqueta de un filtro para quitarlo.
+
 ## Categorías
 Debajo del buscador hay una fila de categorías (Carnes, Lácteos y huevos, Frutas y verduras, Panadería y cereales, Abarrotes, Bebidas, Limpieza y hogar, Cuidado personal, Bebé, Otros). Al tocar una, el catálogo y los resultados de las tiendas muestran solo esa categoría; «Todo» las muestra de nuevo. Cada producto lleva una etiqueta de color suave con su categoría.
 

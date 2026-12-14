@@ -48,6 +48,7 @@ main (todo el ancho, 16 px de margen lateral)
  ├─ #p1 Buscar (página principal):
  │    form#fbuscar.controls (#q · button#escanear.scanbtn (código de barras) · «Buscar en las tiendas» button#buscarbtn.pri) → #fecha («Catálogo actualizado al 22 de octubre.», nada más)
  │    → div#cats.cats (role=group «Filtrar por categoría»): «Todo» + las categorías con productos; filtra el catálogo y los resultados de las tiendas
+ │    → form#ffiltro.cfiltros: filtros «Contiene / No contiene» + palabra; se suman y aplican al catálogo y a las tiendas
  │    → section#secvivo, tras buscar en las tiendas: .subbarra (.titulo: h2 «En las tiendas ahora» + button#infov.infobtn «!» · #ordv) → #estvb (solo buscando, error o sin resultados)
  │         → #infopanel plegable (#estv con tiendas, resultados y hora · #ocultos con «Mostrar todos» · aviso) → .wrap>table#tv / #mvivo
  │    → section#seccat: .subbarra (h2#cattit · .filtros: casilla #comp «2 o más tiendas» / «2+ tiendas» en celular · #ord, por defecto «Mayor diferencia») → #count → .wrap>table#tabla / #mcat → «Mostrar más»
@@ -95,6 +96,7 @@ Siempre de arriba abajo: **controles → estado → tabla → resumen**.
 | cantidad | `span.stp` con `button[data-a=menos]`, `input.qty`, `button[data-a=mas]` (1 a 99) |
 | seleccionar varios | `input.sel` con `casillaSel()` junto al nombre (en celular, dentro de `.macc` con la ☆); `casillaTodos()` en el encabezado selecciona lo visible; fila `tr.elegida`. Barra `div#selbar.selbar` fija abajo (en celular, sobre las pestañas): «N seleccionado(s) · Quitar selección · Agregar a una lista · Agrupar variantes (`.pri`)»; la lista abre `dialog#dlista` en modo varios (solo agrega) y agrupar abre `dialog#dgrupo` (radios de grupos + «Grupo nuevo» con nombre sugerido) |
 | descargar resultados | `button.expbtn` «Descargar Excel» (en celular «Excel», con `aria-label` completo) al final de los filtros de la `.subbarra`, con aspecto de etiqueta redonda; oculto si no hay resultados |
+| filtros de texto | `form#ffiltro.cfiltros` debajo de `#cats`: `select#ftipo` (Contiene / No contiene) + `input#ftexto` + «Agregar filtro»; cada filtro es `button.fchip` (`.no` en rojo para «no contiene») con ✕ y `aria-label` «Quitar filtro: …». En celular, en una sola fila |
 | favorito | `button.star` con `aria-pressed` y ☆/★; abre `dialog#dlista` |
 | contador en pestaña | `span.badge` (verde, texto blanco) |
 | foto de producto | `foto(url, categoría)` en `app.js`: `img.foto` de 48 px (52 px en celular), fondo blanco, borde `--line`, `object-fit:contain`, `alt=""` (el nombre va al lado), `loading="lazy"`, `referrerpolicy="no-referrer"`. Sin foto o si falla: `span.foto.sin` del tono de su categoría. En tablas, dentro de `.pfila` a la izquierda del nombre; en celular, primera columna de `.mfila.confoto` / `.mcab.confoto` |
