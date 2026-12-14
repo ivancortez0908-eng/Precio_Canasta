@@ -42,6 +42,12 @@ En la pestaña **Favoritos** eliges la lista que quieres ver y puedes crear otra
 - Se actualiza al abrir la pestaña o cambiar de lista si no se consultó hoy, con **Actualizar precios** o con **Consultar tiendas** en cada fila. Si la red falla se conservan los precios guardados con su fecha.
 - Las listas se guardan en el navegador (no en GitHub). La primera vez, la lista anterior pasa a «Mi lista».
 
+### Respaldar o compartir la lista
+En el menú **⋯** de Mi lista:
+- **Guardar respaldo:** descarga un archivo `.canasta.json` con la lista, sus cantidades y elecciones.
+- **Abrir respaldo:** agrega ese archivo como una lista nueva, por ejemplo en otro teléfono o computadora.
+- **Compartir enlace:** crea un enlace con la lista adentro. Quien lo abre confirma si la agrega a sus listas. No se guarda en ningún servidor.
+
 ### Descargar la lista
 - **Descargar Excel:** genera un archivo `.xlsx` con cada producto, su cantidad, el precio en cada tienda, dónde conviene comprarlo, la fecha del precio y los totales por tienda (marcados como parciales si faltan productos).
 - **Descargar PDF:** abre la ventana de impresión del navegador con la misma tabla; elige **Guardar como PDF** como destino.
