@@ -64,6 +64,21 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('#cats button[aria-pressed=true]').innerText(), 'Abarrotes');
     assert.equal(await page.locator('#tabla tbody tr').count(), 1);
     await page.locator('#cats').getByRole('button', { name: 'Todo' }).click();
+    // Filtros dentro de los resultados: «No contiene arroz» deja el catálogo vacío; la etiqueta ✕ lo quita
+    await page.getByRole('combobox', { name: 'Tipo de filtro' }).selectOption('no');
+    await page.getByRole('textbox', { name: 'Palabra para filtrar los resultados' }).fill('Arróz');
+    await page.getByRole('button', { name: 'Agregar filtro' }).click();
+    assert.equal(await page.locator('#tabla tbody tr td[colspan]').count(), 1);
+    await page.getByRole('combobox', { name: 'Tipo de filtro' }).selectOption('si');
+    await page.getByRole('textbox', { name: 'Palabra para filtrar los resultados' }).fill('precisa');
+    await page.getByRole('button', { name: 'Agregar filtro' }).click();
+    assert.equal(await page.locator('#fchips .fchip').count(), 3);   // 2 filtros + «Quitar filtros»
+    await page.getByRole('button', { name: 'Quitar filtro: no contiene Arróz' }).click();
+    assert.equal(await page.locator('#tabla tbody tr').count(), 1);
+    assert.match(await page.locator('#count').innerText(), /1 producto\(s\) con 1 filtro\(s\)/);
+    if (process.env.CANASTA_CAPTURAS) { fs.mkdirSync(process.env.CANASTA_CAPTURAS, { recursive: true }); await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'filtros-escritorio.png') }); }
+    await page.getByRole('button', { name: 'Quitar filtro: contiene precisa' }).click();
+    assert.equal(await page.locator('#fchips .fchip').count(), 0);
     assert.match(await page.locator('#fecha').innerText(), /^Catálogo actualizado al 17 de octubre\.$/);
     if (process.env.CANASTA_CAPTURAS) { fs.mkdirSync(process.env.CANASTA_CAPTURAS, { recursive: true }); await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'inicio-escritorio.png') }); }
     // Guía de uso: botón arriba a la derecha; cada paso resalta su elemento y la guía no cambia las listas

@@ -768,3 +768,14 @@ test('aportes: mismo ID en las tiendas VTEX, lo descartado y lo ya enviado no se
   ui = interfaz({ guardados: [pan] }); await terminar();
   assert.equal(ui.run('aportesPendientes().length'), 1);
 });
+test('filtros dentro de los resultados: contiene y no contiene, varios a la vez, sin tildes ni signos', () => {
+  const ui = interfaz();
+  const pasa = (filtros, texto) => ui.run(`FILTROS = ${JSON.stringify(filtros)}.map(([no, txt]) => ({ no, txt, t: normFiltro(txt).trim() })); pasaFiltros(${JSON.stringify(texto)})`);
+  assert.equal(pasa([], 'Leche Salud'), true);
+  assert.equal(pasa([[false, 'deslactosada']], 'Leche Salud Deslactosada 1 L'), true);
+  assert.equal(pasa([[false, 'deslactosada']], 'Leche Salud Entera 1 L'), false);
+  assert.equal(pasa([[false, 'leche'], [true, 'light']], 'Leche Salud Light'), false);
+  assert.equal(pasa([[false, 'leche'], [true, 'light']], 'Leche Salud Entera'), true);
+  assert.equal(pasa([[false, 'coca-cola']], 'Gaseosa Coca Cola 2 L'), true);   // «coca-cola» = «Coca Cola»
+  assert.equal(pasa([[false, 'azucar']], 'Azúcar Del Cañal'), true);   // sin tildes
+});
