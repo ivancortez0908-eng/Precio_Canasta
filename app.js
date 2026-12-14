@@ -14,6 +14,71 @@ const { equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, 
 // Oferta y precio anterior que reporta cada tienda; solo valen para esa tienda
 const oferta = x => ({ promo: x.promo || null, antes: x.antes > x.precio ? x.antes : null });
 
+// ---------- Tablas: ordenar con clic en el encabezado y ajustar el ancho de cada columna ----------
+// 1.er clic: números de mayor a menor y textos de la A a la Z; 2.º clic: al revés. Los vacíos van siempre al final.
+// El orden se aplica a todos los resultados antes de mostrar los primeros (no solo a la página visible).
+// El ancho se cambia arrastrando el borde derecho del encabezado; doble clic lo devuelve a automático. Todo queda en este navegador.
+const CLAVE_TABLAS = "canasta-sv-tablas-v1";
+let TABLAS = {};
+try { TABLAS = JSON.parse(localStorage.getItem(CLAVE_TABLAS)) || {}; } catch { TABLAS = {}; }
+const guardarTablas = () => { try { localStorage.setItem(CLAVE_TABLAS, JSON.stringify(TABLAS)); } catch { /* sin espacio: no se guarda */ } };
+const estTabla = id => (TABLAS[id] ??= { anchos: {} }, TABLAS[id].anchos ??= {}, TABLAS[id]);
+// Encabezado ordenable; tipo "n" (número) o "t" (texto). Sin tipo: solo se puede ajustar el ancho.
+const enc = (tabla, col, texto, tipo) => {
+  const o = estTabla(tabla), act = tipo && o.col === col;
+  const baja = act && (tipo === "n") !== !!o.inv;   // flecha hacia abajo = de mayor a menor (o de la Z a la A al revés)
+  const orden = !act ? "none" : (tipo === "n") === !o.inv ? "descending" : "ascending";
+  const cuerpo = tipo ? `<button type="button" class="ordbtn" data-tabla="${tabla}" data-col="${esc(col)}" data-tipo="${tipo}">${esc(texto)}<span class="flecha" aria-hidden="true">${act ? (baja ? "▼" : "▲") : "↕"}</span></button>` : esc(texto);
+  return `<th data-col="${esc(col)}"${tipo ? ` aria-sort="${orden}"` : ""}>${cuerpo}<span class="asa" aria-hidden="true" title="Arrastra para cambiar el ancho; doble clic: automático"></span></th>`;
+};
+const vacioOrden = v => v == null || v === "" || (typeof v === "number" && !isFinite(v));
+function ordenarTabla(tabla, filas, valor) {
+  const o = TABLAS[tabla];
+  if (!o?.col) return filas;
+  const vs = new Map(filas.map(r => [r, valor(r, o.col)]));
+  return [...filas].sort((a, b) => {
+    const x = vs.get(a), y = vs.get(b), vx = vacioOrden(x), vy = vacioOrden(y);
+    if (vx || vy) return vx - vy;
+    const c = typeof x === "number" && typeof y === "number" ? y - x : String(x).localeCompare(String(y), "es", { sensitivity: "base", numeric: true });
+    return o.inv ? -c : c;
+  });
+}
+// Anchos guardados: una hoja de estilo por tabla, por la posición actual de cada columna (las tiendas pueden cambiar)
+function aplicarAnchos(tabla) {
+  const t = $(tabla), o = estTabla(tabla);
+  if (!t?.querySelectorAll || !document.head) return;
+  let hoja = document.getElementById("anchos-" + tabla);
+  if (!hoja) { hoja = document.createElement("style"); hoja.id = "anchos-" + tabla; document.head.appendChild(hoja); }
+  hoja.textContent = [...t.querySelectorAll("thead th")].map((th, i) => {
+    const w = o.anchos[th.dataset.col];
+    return w ? `#${tabla} tr>:nth-child(${i + 1}){width:${w}px;min-width:${w}px;max-width:${w}px;white-space:normal;overflow-wrap:anywhere}` : "";
+  }).join("");
+}
+const REPINTAR = { tabla: () => render(), tv: () => pintarVivo(), tfav: () => pintarFav() };
+document.addEventListener?.("click", e => {
+  const b = e.target.closest?.("button.ordbtn"); if (!b) return;
+  const o = estTabla(b.dataset.tabla), col = b.dataset.col;
+  if (o.col === col) o.inv = !o.inv; else { o.col = col; o.inv = false; }
+  if (b.dataset.tabla === "tabla") limite = 60;
+  guardarTablas(); REPINTAR[b.dataset.tabla]?.();
+  document.querySelector?.(`#${b.dataset.tabla} button.ordbtn[data-col="${CSS.escape(col)}"]`)?.focus();
+});
+document.addEventListener?.("pointerdown", e => {
+  const asa = e.target.closest?.(".asa"); if (!asa) return;
+  e.preventDefault();
+  const th = asa.parentElement, tabla = th.closest("table").id, o = estTabla(tabla), x0 = e.clientX, w0 = th.getBoundingClientRect().width;
+  document.body.classList.add("ajustando");
+  const mover = ev => { o.anchos[th.dataset.col] = Math.max(48, Math.round(w0 + ev.clientX - x0)); aplicarAnchos(tabla); };
+  const soltar = () => { document.removeEventListener("pointermove", mover); document.body.classList.remove("ajustando"); guardarTablas(); };
+  document.addEventListener("pointermove", mover);
+  document.addEventListener("pointerup", soltar, { once: true });
+});
+document.addEventListener?.("dblclick", e => {
+  const asa = e.target.closest?.(".asa"); if (!asa) return;
+  const th = asa.parentElement, tabla = th.closest("table").id;
+  delete estTabla(tabla).anchos[th.dataset.col]; guardarTablas(); aplicarAnchos(tabla);
+});
+
 // ---------- Listas de favoritos (se guardan en este navegador) ----------
 // Cada tienda de un favorito: { p, url, nom, ref, id, f, manual, cambio, src: "cat" | "auto" }.
 // manual: elegido por la persona; cambio: elegido en la tabla de comparación; f.sin marca tiendas descartadas.
@@ -300,7 +365,9 @@ function pintarCats() {
 }
 function render() {
   if (!D) return;
-  const r = filtrar(), S = D.supers;
+  const S = D.supers;
+  // Orden por encabezado (si se eligió): se aplica a todo el resultado, antes de mostrar los primeros
+  const r = ordenarTabla("tabla", filtrar(), (it, c) => c === "n" ? it.n : c === "pu" ? (it.pu > 0 ? it.pu : null) : it.t.find(x => D.supers[x[0]] === c.slice(2))?.[1]);
   const q = $("q").value.trim();
   // Con la búsqueda vacía se ven las mayores diferencias del catálogo
   $("cattit").textContent = q ? "En el catálogo guardado" : $("ord").value === "dif" ? "Mayores diferencias entre tiendas" : "Todo el catálogo";
@@ -308,7 +375,7 @@ function render() {
   $("count").textContent = (r.length ? `${r.length} producto(s)` : "") + faltan;
   // Si ya se buscó en las tiendas y el catálogo no tiene nada, la sección vacía no se muestra
   $("seccat").hidden = !r.length && !$("secvivo").hidden;
-  let h = `<thead><tr><th>Producto</th>${S.map(s => `<th>${esc(s)}</th>`).join("")}<th>Por unidad</th><th>Fav.</th></tr></thead><tbody>`;
+  let h = `<thead><tr>${enc("tabla", "n", "Producto", "t")}${S.map(s => enc("tabla", "s:" + s, s, "n")).join("")}${enc("tabla", "pu", "Por unidad", "n")}${enc("tabla", "fav", "Fav.")}</tr></thead><tbody>`;
   const vacio = CAT ? `No hay productos de «${NOMBRES_CATEGORIA[CAT]}»${q ? " con esa búsqueda" : ""} en el catálogo guardado. Toca «Todo» para ver las demás categorías.`
     : `No hay resultados en el catálogo guardado.${q.length > 1 ? " Usa «Buscar en las tiendas» para consultarlo en el momento." : ""}`;
   if (!r.length) h += `<tr><td colspan="${S.length + 3}">${vacio}</td></tr>`;
@@ -324,7 +391,7 @@ function render() {
       `<td>${it.pu > 0 ? `${fpu(it.pu)}<small>por ${it.pl}</small>` : "—"}</td>` +
       `<td>${estrella(`data-i="${it.i}"`, !!favoritoItem(it))}</td></tr>`;
   }
-  $("tabla").innerHTML = h + "</tbody>";
+  $("tabla").innerHTML = h + "</tbody>"; aplicarAnchos("tabla");
   // Celular: nombre, precios con su tienda (el más barato primero), precio por unidad y ☆
   $("mcat").innerHTML = !r.length ? `<p class="msg">${vacio}</p>` : r.slice(0, limite).map(it => {
     const min = Math.min(...it.t.map(x => x[1]));
@@ -351,7 +418,7 @@ function notaOferta(v, cant) {
 const sinCat = () => `Ningún resultado de «${NOMBRES_CATEGORIA[CAT]}» en esta búsqueda. Toca «Todo» para verlos todos.`;
 function pintarVivo() {
   // Solo los resultados que contienen al menos 2 palabras de la búsqueda, salvo que la persona pida ver todos
-  const o = $("ordv").value, visibles = RV.filter(x => verTodos || x.coincide), r = visibles.filter(x => !CAT || x.c === CAT), ocultos = RV.length - RV.filter(x => x.coincide).length;
+  let o = $("ordv").value, visibles = RV.filter(x => verTodos || x.coincide), r = visibles.filter(x => !CAT || x.c === CAT), ocultos = RV.length - RV.filter(x => x.coincide).length;
   $("ocultos").hidden = !ocultos;
   const motivo = codigoRV ? "no son el mismo producto ni uno equivalente" : "no coinciden con 2 palabras de tu búsqueda";
   $("ocultostxt").textContent = verTodos ? `Se muestran también ${ocultos} resultado(s) que ${motivo}. ` : `Se ocultaron ${ocultos} resultado(s) de otros productos (${motivo}). `;
@@ -359,16 +426,18 @@ function pintarVivo() {
   // Con código: primero el mismo producto, luego las equivalencias aprobadas y después las de nombre y tamaño
   const rango = x => x.porCodigo ? 2 : x.porEquivalencia ? 1 : 0;
   r.sort((a, b) => rango(b) - rango(a) || (o === "pu" ? puDe(a) - puDe(b) : a.precio - b.precio));
+  r = ordenarTabla("tv", r, (x, c) => c === "n" ? x.nombre : c === "tienda" ? x.tienda : c === "precio" ? x.precio : x.pu > 0 ? x.pu : null);
   const etq = x => x.porCodigo ? `<span class="tag">${TAG.ean}</span>` : x.porEquivalencia ? `<span class="tag">${TAG.manual}</span>` : codigoRV && x.coincide ? `<span class="tag">${TAG.nombre}</span>` : "";
   const min = r.length ? Math.min(...r.map(x => x.precio)) : 0, conFotos = RV.some(x => fotoOk(x.img));
   $("tv").innerHTML = r.length
-    ? `<thead><tr><th>Producto</th><th>Tienda</th><th>Precio</th><th>Por unidad</th><th>Fav.</th></tr></thead><tbody>` + r.map(x => `<tr>
+    ? `<thead><tr>${enc("tv", "n", "Producto", "t")}${enc("tv", "tienda", "Tienda", "t")}${enc("tv", "precio", "Precio", "n")}${enc("tv", "pu", "Por unidad", "n")}${enc("tv", "fav", "Fav.")}</tr></thead><tbody>` + r.map(x => `<tr>
         <td><div class="pfila">${conFotos ? foto(x.img, x.c) : ""}<div>${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></div></div></td>
         <td><span class="store">${esc(x.tienda)}</span></td>
         <td class="${x.precio === min && r.length > 1 ? "best" : ""}">${(x.precio === min && r.length > 1 ? barato : h => h)(`<a href="${esc(x.url)}" target="_blank" rel="noopener">${fmt(x.precio)}</a>`)}${notaOferta({ p: x.precio, ...oferta(x) })}</td>
         <td>${x.pu > 0 ? `${fpu(x.pu)}<small>por ${x.pl}</small>` : "—"}</td>
         <td>${estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x))}</td></tr>`).join("") + "</tbody>"
     : visibles.length ? `<tbody><tr><td>${sinCat()}</td></tr></tbody>` : "";
+  aplicarAnchos("tv");
   // Celular: un renglón por resultado con su tienda, precio, oferta y ☆
   $("mvivo").innerHTML = r.map(x => `<article class="mitem"><div class="mfila${conFotos ? " confoto" : ""}">${conFotos ? foto(x.img, x.c) : ""}<span class="mnom">${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></span>` +
     estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x)) +
@@ -482,7 +551,7 @@ function pintarFav(fondo = false) {
   if (!FAV.length) { $("tfav").innerHTML = $("mfav").innerHTML = ""; pintarAyuda(); return; }
   // Contenido de cada producto y tienda; lo usan la tabla (computadora) y la lista compacta (celular)
   const conFotos = FAV.some(f => fotoOk(f.img));
-  const filas = FAV.map(f => {
+  let filas = FAV.map(f => {
     const ps = Object.values(f.t).map(v => costo(v, f.cant)), min = Math.min(...ps), id = esc(f.id), consultando = pendientes.has(f);
     const info = `<small>${f.m ? `<span class="marca">${esc(f.m)}</span>` : "Marca no indicada"}${tam(f) ? " · " + tam(f) : ""}</small>`, nombre = esc(f.n) + info;
     const img = conFotos ? foto(f.img, categoria(f.n)) : "";
@@ -501,8 +570,10 @@ function pintarFav(fondo = false) {
     });
     return { f, id, nombre, info, acciones, celdas, img };
   });
-  $("tfav").innerHTML = `<thead><tr><th>Producto y cantidad</th>${S.map(s => `<th>${esc(s)}</th>`).join("")}</tr></thead><tbody>` +
+  filas = ordenarTabla("tfav", filas, (r, c) => c === "n" ? r.f.n : r.f.t[c.slice(2)] ? costo(r.f.t[c.slice(2)], r.f.cant) : null);
+  $("tfav").innerHTML = `<thead><tr>${enc("tfav", "n", "Producto y cantidad", "t")}${S.map(s => enc("tfav", "s:" + s, s, "n")).join("")}</tr></thead><tbody>` +
     filas.map(r => `<tr><td><div class="pfila">${r.img}<div>${r.nombre}${r.acciones}</div></div></td>${r.celdas.map(c => `<td class="${c.cls}">${c.html}${c.sel}</td>`).join("")}</tr>`).join("") + "</tbody>";
+  aplicarAnchos("tfav");
   // Celular: nombre, cantidad y precios con su tienda (de más barato a más caro); al tocar se abre el detalle, uno a la vez
   if (!filas.some(r => r.f.id === abierto)) abierto = null;
   $("mfav").innerHTML = filas.map(r => {
@@ -626,7 +697,9 @@ document.querySelector(".tabs").onkeydown = e => {
   const siguiente = e.key === "Home" ? 1 : e.key === "End" ? 2 : actual === 1 ? 2 : 1;
   pestana(siguiente); $("tab" + siguiente).focus();
 };
-$("q").oninput = $("comp").onchange = $("ord").onchange = () => { limite = 60; render(); };
+$("q").oninput = $("comp").onchange = () => { limite = 60; render(); };
+// Elegir un orden en la lista deja sin efecto el orden por encabezado
+$("ord").onchange = () => { if (TABLAS.tabla?.col) { delete TABLAS.tabla.col; guardarTablas(); } limite = 60; render(); };
 // Categorías: una a la vez; filtra el catálogo y los resultados de las tiendas
 $("cats").onclick = e => {
   const b = e.target.closest("button[data-c]"); if (!b) return;
@@ -692,7 +765,7 @@ $("scanform").onsubmit = e => {
 
 // Enter o «Buscar en las tiendas»: consulta cada tienda con lo que se escribió
 $("fbuscar").onsubmit = e => { e.preventDefault(); const q = $("q").value.trim(); if (q.length >= 2) vivo(q); else $("q").focus(); };
-$("ordv").onchange = pintarVivo;
+$("ordv").onchange = () => { if (TABLAS.tv?.col) { delete TABLAS.tv.col; guardarTablas(); } pintarVivo(); };
 $("mvivo").onclick = e => $("tv").onclick(e);
 $("vertodos").onclick = () => { verTodos = !verTodos; pintarVivo(); };
 $("infov").onclick = () => panelVivo($("infopanel").hidden);
