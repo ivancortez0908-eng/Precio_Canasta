@@ -29,6 +29,8 @@
     return { cabecera, filas, pie };
   }
 
+  // Precio por unidad como en pantalla (por ml o g si la presentación es chica); número con hasta 4 decimales
+  const puExcel = x => { const v = C.puVisible(x); return v ? [+v.pu.toFixed(4), v.pl] : ["", ""]; };
   // Resultados del catálogo guardado (todos los que pasan la búsqueda y los filtros, no solo los visibles).
   // formatos: cómo se escribe cada columna en Excel ("" texto o número normal, "moneda", "pct").
   function tablaCatalogo(items, supers, presentacion = () => "", categoria = () => "") {
@@ -37,17 +39,17 @@
       const ps = it.t.map(e => e[1]), min = Math.min(...ps), max = Math.max(...ps);
       return [it.n || "", it.m || "", presentacion(it), categoria(it), ...supers.map((_, si) => it.t.find(e => e[0] === si)?.[1] ?? ""),
         it.t.length ? it.t.filter(e => e[1] === min).map(e => supers[e[0]]).join(", ") : "", it.t.length > 1 ? (max - min) / min : "",
-        it.pu > 0 ? it.pu : "", it.pu > 0 ? it.pl || "" : ""];
+        ...puExcel(it)];
     });
-    const formatos = cabecera.map((_, i) => i >= 4 && i < 4 + supers.length || i === cabecera.length - 2 ? "moneda" : i === cabecera.length - 3 ? "pct" : "");
+    const formatos = cabecera.map((_, i) => i >= 4 && i < 4 + supers.length ? "moneda" : i === cabecera.length - 3 ? "pct" : "");
     return { cabecera, filas, pie: [], formatos };
   }
   // Resultados de «Buscar en las tiendas»: una fila por producto y tienda, con oferta, precio anterior y enlace
   function tablaVivo(rs, presentacion = () => "", categoria = () => "") {
     const cabecera = ["Producto", "Marca", "Presentación", "Categoría", "Tienda", "Precio", "Precio anterior", "Oferta", "Precio por unidad", "Por", "Coincide con la búsqueda", "Enlace"];
     const filas = rs.map(x => [x.nombre || "", x.marca || "", presentacion(x), categoria(x), x.tienda || "", C.precioValido(x.precio) ? x.precio : "",
-      x.antes > x.precio ? x.antes : "", C.leerPromo(x.promo) ? x.promo : "", x.pu > 0 ? x.pu : "", x.pu > 0 ? x.pl || "" : "", x.coincide === false ? "No" : "Sí", x.url || ""]);
-    return { cabecera, filas, pie: [], formatos: cabecera.map((c, i) => [5, 6, 8].includes(i) ? "moneda" : "") };
+      x.antes > x.precio ? x.antes : "", C.leerPromo(x.promo) ? x.promo : "", ...puExcel(x), x.coincide === false ? "No" : "Sí", x.url || ""]);
+    return { cabecera, filas, pie: [], formatos: cabecera.map((c, i) => [5, 6].includes(i) ? "moneda" : "") };
   }
 
   // ---------- Excel: libro mínimo en formato .xlsx (ZIP sin compresión) ----------

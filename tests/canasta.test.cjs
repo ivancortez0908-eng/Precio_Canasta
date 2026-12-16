@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const { equivalente, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, categoria } = require('../comparador.js');
+const { puVisible, equivalente, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, categoria } = require('../comparador.js');
 const os = require('node:os');
 const { pathToFileURL } = require('node:url');
 const { tablaLista, tablaCatalogo, tablaVivo, xlsx } = require('../exportar.js');
@@ -817,7 +817,7 @@ test('exportar resultados: catálogo y tiendas con precios como números, vacío
   assert.deepEqual(t.filas[0].slice(4, 7), [.89, .85, 'Super Selectos']);
   assert.ok(Math.abs(t.filas[0][7] - .04 / .85) < 1e-9);
   assert.deepEqual(t.filas[1].slice(4), ['', 1.1, 'Super Selectos', '', '', '']);   // sin precio: vacío, nunca $0
-  assert.deepEqual(t.formatos.slice(4), ['moneda', 'moneda', '', 'pct', 'moneda', '']);
+  assert.deepEqual(t.formatos.slice(4), ['moneda', 'moneda', '', 'pct', '', '']);
   const v = tablaVivo([{ nombre: 'Leche', marca: 'Salud', tienda: 'Walmart', precio: 2, antes: 2.1, promo: '2 x $3.80', pu: 2, pl: 'L', url: 'https://w.test/1', coincide: true }]);
   assert.deepEqual(v.filas[0].slice(4), ['Walmart', 2, 2.1, '2 x $3.80', 2, 'L', 'Sí', 'https://w.test/1']);
   const libro = Buffer.from(xlsx('Resultados del catálogo', 'nota', t)).toString('utf8');
@@ -835,4 +835,27 @@ test('filtros dentro de los resultados: contiene y no contiene, varios a la vez,
   assert.equal(pasa([[false, 'leche'], [true, 'light']], 'Leche Salud Entera'), true);
   assert.equal(pasa([[false, 'coca-cola']], 'Gaseosa Coca Cola 2 L'), true);   // «coca-cola» = «Coca Cola»
   assert.equal(pasa([[false, 'azucar']], 'Azúcar Del Cañal'), true);   // sin tildes
+});
+
+test('precio por unidad: por ml o g si la presentación es menor que 1 L o 1 lb; el orden sigue el valor real', async () => {
+  assert.deepEqual(puVisible({ pu: 501.25, pl: 'L', q: 40 }), { pu: .50125, pl: 'ml' });
+  assert.deepEqual(puVisible({ pu: 2, pl: 'L', q: 1000 }), { pu: 2, pl: 'L' });
+  assert.deepEqual(puVisible({ pu: .85, pl: 'lb', q: 454 }), { pu: .85, pl: 'lb' });
+  assert.equal(puVisible({ pu: 4.5359, pl: 'lb', q: 200 }).pl, 'g');
+  assert.deepEqual(puVisible({ pu: .2, pl: 'ud', q: 24 }), { pu: .2, pl: 'ud' });
+  assert.deepEqual(puVisible({ pu: 2, pl: 'L', q: 1000 }, true), { pu: .002, pl: 'ml' });   // unidad obligada en un grupo
+  assert.equal(puVisible({ pu: null, pl: 'L', q: 40 }), null);
+  const serum = (tienda, precio, q) => producto(tienda, precio, { nombre: `Serum Garnier ${q} ml`, q, u: 'ml', pu: precio / q * 1000, pl: 'L' });
+  const ui = interfaz({ resultados: [serum('Walmart', 20.05, 40), serum('Selectos', 18, 30), producto('Maxi', 2, { nombre: 'Leche 1 L', q: 1000, u: 'ml', pu: 2, pl: 'L' })] });
+  await terminar();
+  await ui.run('vivo("serum")');   // la leche no coincide con la búsqueda: se prueba aparte el orden con L y ml
+  ui.run(`TABLAS.tv = { col: "pu", inv: true }; pintarVivo()`);   // de menor a mayor por el valor real (por L)
+  const tv = ui.el('tv').innerHTML;
+  assert.match(tv, /\$0\.501<small>por ml<\/small>/);
+  assert.match(tv, /\$0\.600<small>por ml<\/small>/);
+  assert.ok(tv.indexOf('$0.501') < tv.indexOf('$0.600'));
+  ui.run(`TABLAS.tv = { col: "pu" }; pintarVivo()`);   // de mayor a menor
+  assert.ok(ui.el('tv').innerHTML.indexOf('$0.600') < ui.el('tv').innerHTML.indexOf('$0.501'));
+  const v = tablaVivo([{ nombre: 'Serum 40 ml', tienda: 'Walmart', precio: 20.05, pu: 501.25, pl: 'L', q: 40 }]);
+  assert.deepEqual(v.filas[0].slice(8, 10), [.5012, 'ml']);
 });
