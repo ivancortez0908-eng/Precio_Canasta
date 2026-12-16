@@ -4,6 +4,11 @@ const esc = s => (s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const fmt = n => "$" + n.toFixed(2);
 const fpu = n => "$" + n.toFixed(n < 0.01 ? 4 : n < 0.1 ? 3 : 2);
 const puDe = x => (x.pu > 0 ? x.pu : 1e9);   // para ordenar: sin precio por unidad conocido, al final
+// Precio por unidad en pantalla: por ml o g si la presentación es menor que 1 L o 1 lb (se ordena siempre por el valor en L o lb)
+// Por ml o g los valores son pequeños: una cifra más para distinguir $0.501 de $0.509
+const fpv = v => v.pl === "ml" || v.pl === "g" ? "$" + v.pu.toFixed(v.pu < 0.01 ? 4 : v.pu < 1 ? 3 : 2) : fpu(v.pu);
+const puTexto = (x, chica, pre = h => h) => { const v = puVisible(x, chica); return v ? `${pre(fpv(v))}<small>por ${esc(v.pl)}</small>` : "—"; };
+const puCorto = (x, chica) => { const v = puVisible(x, chica); return v ? `${fpv(v)} por ${esc(v.pl)}` : ""; };
 const TAG = { ean: "Mismo código de barras", nombre: "Coincide por nombre y tamaño", manual: "Equivalencia verificada" };
 let CAT = "";   // categoría elegida en #cats ("" = todas)
 // Filtros dentro de los resultados (#ffiltro): «contiene» / «no contiene» un texto; se cumplen todos a la vez.
@@ -16,7 +21,7 @@ const tiendasConocidas = new Set();
 let ultimoVivo = [];   // resultados de las tiendas tal como se muestran (filtrados y ordenados), para descargarlos
 // Consultas y opciones por favorito (el objeto, porque un producto puede estar en varias listas)
 const pendientes = new Map();
-const { equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones } = Canasta;
+const { equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones, puVisible, esChica } = Canasta;
 // Oferta y precio anterior que reporta cada tienda; solo valen para esa tienda
 const oferta = x => ({ promo: x.promo || null, antes: x.antes > x.precio ? x.antes : null });
 
@@ -460,7 +465,7 @@ function render() {
         const p = fmt(e[1]), v = e[2] ? `<a href="${esc(e[2])}" target="_blank" rel="noopener">${p}</a>` : p;
         return e[1] === min && it.t.length > 1 ? `<td class="best">${barato(v)}</td>` : `<td>${v}</td>`;
       }).join("") +
-      `<td>${it.pu > 0 ? `${fpu(it.pu)}<small>por ${it.pl}</small>` : "—"}</td>` +
+      `<td>${puTexto(it)}</td>` +
       `<td>${estrella(`data-i="${it.i}"`, !!favoritoItem(it))}</td></tr>`;
   }
   $("tabla").innerHTML = h + "</tbody>"; aplicarAnchos("tabla");
@@ -470,7 +475,7 @@ function render() {
     return `<article class="mitem"><div class="mfila${catConFotos ? " confoto" : ""}">${catConFotos ? foto(it.img, it.c) : ""}<span class="mnom">${esc(it.n)}<small>${it.m ? `<span class="marca">${esc(it.m)}</span>` : "Marca no indicada"}${tam(it) ? " · " + tam(it) : ""}${etqCat(it.c)}</small></span>` +
       `<span class="macc">${casillaSel("item", it, it.n)}${estrella(`data-i="${it.i}"`, !!favoritoItem(it))}</span>` +
       `<span class="mprecios">${[...it.t].sort((a, b) => a[1] - b[1]).map(e => chip(S[e[0]], e[1], e[1] === min && it.t.length > 1, "", e[2])).join("")}</span>` +
-      (it.pu > 0 ? `<small class="mpu">${fpu(it.pu)} por ${it.pl}</small>` : "") + "</div></article>";
+      (it.pu > 0 ? `<small class="mpu">${puCorto(it)}</small>` : "") + "</div></article>";
   }).join("");
   $("mas").hidden = r.length <= limite;
 }
@@ -508,7 +513,7 @@ function pintarVivo() {
         <td><div class="pfila">${casillaSel("vivo", x, x.nombre)}${conFotos ? foto(x.img, x.c) : ""}<div>${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></div></div></td>
         <td><span class="store">${esc(x.tienda)}</span></td>
         <td class="${x.precio === min && r.length > 1 ? "best" : ""}">${(x.precio === min && r.length > 1 ? barato : h => h)(`<a href="${esc(x.url)}" target="_blank" rel="noopener">${fmt(x.precio)}</a>`)}${notaOferta({ p: x.precio, ...oferta(x) })}</td>
-        <td>${x.pu > 0 ? `${fpu(x.pu)}<small>por ${x.pl}</small>` : "—"}</td>
+        <td>${puTexto(x)}</td>
         <td>${estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x))}</td></tr>`).join("") + "</tbody>"
     : visibles.length ? `<tbody><tr><td>${sinCat()}</td></tr></tbody>` : "";
   aplicarAnchos("tv");
@@ -516,7 +521,7 @@ function pintarVivo() {
   $("mvivo").innerHTML = r.map(x => `<article class="mitem"><div class="mfila${conFotos ? " confoto" : ""}">${conFotos ? foto(x.img, x.c) : ""}<span class="mnom">${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></span>` +
     `<span class="macc">${casillaSel("vivo", x, x.nombre)}${estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x))}</span>` +
     `<span class="mprecios">${chip(x.tienda, x.precio, x.precio === min && r.length > 1, leerPromo(x.promo) ? "<i>oferta</i>" : "", x.url)}</span>` +
-    `<span class="mpu">${x.pu > 0 ? `<small>${fpu(x.pu)} por ${x.pl}</small>` : ""}${notaOferta({ p: x.precio, ...oferta(x) })}</span></div></article>`).join("") + (!r.length && visibles.length ? `<p class="msg">${sinCat()}</p>` : "");
+    `<span class="mpu">${x.pu > 0 ? `<small>${puCorto(x)}</small>` : ""}${notaOferta({ p: x.precio, ...oferta(x) })}</span></div></article>`).join("") + (!r.length && visibles.length ? `<p class="msg">${sinCat()}</p>` : "");
 }
 // Estado de la búsqueda: el detalle va en el panel «!»; a la vista solo lo que pide hacer algo (buscando, error, sin resultados)
 function estadoVivo(detalle, breve = "") {
@@ -677,27 +682,30 @@ function pintarGrupos() {
   const cuenta = {}; vs.forEach(v => { if (v.pu > 0) cuenta[v.pl] = (cuenta[v.pl] || 0) + 1; });
   const pl = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0];
   const comparable = v => v.pu > 0 && v.pl === pl;
+  // Todo el grupo en la misma unidad: por ml o g si alguna variante comparable es menor que 1 L o 1 lb
+  const chica = vs.some(v => comparable(v) && esChica(v)), plv = puVisible({ pu: 1, pl }, chica)?.pl || pl;
+  const pv = v => puVisible(v, comparable(v) ? chica : undefined);
   vs.sort((a, b) => (comparable(b) - comparable(a)) || (comparable(a) ? a.pu - b.pu : 0) || a.precio - b.precio);
   const minPu = Math.min(...vs.filter(comparable).map(v => v.pu)), minP = Math.min(...vs.map(v => v.precio));
   const nom = v => `${esc(v.nombre)}${v.marca ? ` <span class="marca">${esc(v.marca)}</span>` : ""}`;
   const porTienda = {};
   for (const v of vs) { const a = porTienda[v.tienda]; if (!a || (comparable(v) && (!comparable(a) || v.pu < a.pu)) || (!comparable(a) && !comparable(v) && v.precio < a.precio)) porTienda[v.tienda] = v; }
   const mpu = vs.find(v => comparable(v) && v.pu === minPu), mp = vs.find(v => v.precio === minP);
-  $("gresumen").innerHTML = (mpu ? `<p class="gmejor">Más barato por ${esc(pl)}: <b>${nom(mpu)}</b> en ${esc(mpu.tienda)}, ${fpu(mpu.pu)} por ${esc(pl)} (${fmt(mpu.precio)}).</p>` : "") +
+  $("gresumen").innerHTML = (mpu ? `<p class="gmejor">Más barato por ${esc(plv)}: <b>${nom(mpu)}</b> en ${esc(mpu.tienda)}, ${fpv(pv(mpu))} por ${esc(plv)} (${fmt(mpu.precio)}).</p>` : "") +
     (mp && mp !== mpu ? `<p>Precio más bajo: ${nom(mp)} en ${esc(mp.tienda)}, ${fmt(mp.precio)}.</p>` : "") +
-    `<p class="msg">En cada tienda: ${Object.entries(porTienda).map(([t, v]) => `${esc(t)} ${comparable(v) ? `${fpu(v.pu)} por ${esc(pl)}` : fmt(v.precio)} (${esc(v.marca || v.nombre)})`).join(" · ")}</p>`;
+    `<p class="msg">En cada tienda: ${Object.entries(porTienda).map(([t, v]) => `${esc(t)} ${comparable(v) ? `${fpv(pv(v))} por ${esc(plv)}` : fmt(v.precio)} (${esc(v.marca || v.nombre)})`).join(" · ")}</p>`;
   const precio = v => v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${fmt(v.precio)}</a>` : fmt(v.precio);
   $("tgrupo").innerHTML = `<thead><tr><th>Variante</th><th>Tienda</th><th>Precio</th><th>Por unidad</th><th>Fecha</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>` +
     vs.map(v => `<tr><td><div class="pfila">${foto(v.img, categoria(v.nombre))}<div>${esc(v.nombre)}<small>${v.marca ? `<span class="marca">${esc(v.marca)}</span>` : "Marca no indicada"}${tam(v) ? " · " + tam(v) : ""}</small></div></div></td>` +
       `<td><span class="store">${esc(v.tienda)}</span></td>` +
       `<td class="${v.precio === minP && vs.length > 1 ? "best" : ""}">${v.precio === minP && vs.length > 1 ? barato(precio(v)) : precio(v)}</td>` +
-      `<td class="${comparable(v) && v.pu === minPu && vs.length > 1 ? "best" : ""}">${v.pu > 0 ? `${(comparable(v) && v.pu === minPu && vs.length > 1 ? barato : h => h)(fpu(v.pu))}<small>por ${esc(v.pl)}</small>` : "—"}</td>` +
+      `<td class="${comparable(v) && v.pu === minPu && vs.length > 1 ? "best" : ""}">${puTexto(v, comparable(v) ? chica : undefined, comparable(v) && v.pu === minPu && vs.length > 1 ? barato : h => h)}</td>` +
       `<td><small class="f">${v.f ? "al " + fecha(v.f) : ""}${v.src === "cat" ? " · catálogo" : ""}</small></td>` +
       `<td><button class="rm" data-a="gquitar" data-k="${esc(v.k)}" aria-label="Quitar ${esc(v.nombre)} de ${esc(v.tienda)} del grupo">Quitar</button></td></tr>`).join("") + "</tbody>";
   $("mgrupo").innerHTML = vs.map(v => `<article class="mitem"><div class="mfila confoto">${foto(v.img, categoria(v.nombre))}<span class="mnom">${esc(v.nombre)}<small>${v.marca ? `<span class="marca">${esc(v.marca)}</span>` : "Marca no indicada"}${tam(v) ? " · " + tam(v) : ""}</small></span>` +
     `<button class="rm" data-a="gquitar" data-k="${esc(v.k)}" aria-label="Quitar ${esc(v.nombre)} de ${esc(v.tienda)} del grupo">Quitar</button>` +
     `<span class="mprecios">${chip(v.tienda, v.precio, (comparable(v) ? v.pu === minPu : v.precio === minP) && vs.length > 1, "", v.url)}</span>` +
-    `<span class="mpu">${v.pu > 0 ? `<small>${fpu(v.pu)} por ${esc(v.pl)}</small>` : ""}<small class="f">${v.f ? "al " + fecha(v.f) : ""}</small></span></div></article>`).join("");
+    `<span class="mpu">${v.pu > 0 ? `<small>${puCorto(v, comparable(v) ? chica : undefined)}</small>` : ""}<small class="f">${v.f ? "al " + fecha(v.f) : ""}</small></span></div></article>`).join("");
 }
 $("tgrupo").onclick = e => {
   const b = e.target.closest("button[data-a=gquitar]"); if (!b || !GACTIVO) return;

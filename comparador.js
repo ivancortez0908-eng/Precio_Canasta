@@ -169,7 +169,17 @@
     for (const [x, ks] of conClaves) { const r = raiz(ks[0]); if (!partes.has(r)) partes.set(r, x); }
     return partes.size >= 2 ? [...partes.values()] : null;
   }
-  const api = { equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones };
+  // Precio por unidad para mostrar: si la presentación es menor que la unidad base (40 ml < 1 L, 200 g < 1 lb),
+  // se muestra por la unidad de la presentación (por ml, por g) para que el número no se dispare.
+  // «chica» obliga una unidad (true = ml/g, false = L/lb) cuando varias filas deben compararse con la misma.
+  const BASE = { L: [1000, "ml"], lb: [453.592, "g"] };
+  const esChica = x => !!BASE[x.pl] && x.q > 0 && x.q < BASE[x.pl][0] - 1;
+  function puVisible(x, chica = esChica(x)) {
+    if (!(x.pu > 0)) return null;
+    const b = BASE[x.pl];
+    return b && chica ? { pu: x.pu / b[0], pl: b[1] } : { pu: x.pu, pl: x.pl || "" };
+  }
+  const api = { puVisible, esChica, equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Canasta = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
