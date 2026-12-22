@@ -430,7 +430,7 @@ test('el más barato se marca con ✓ y texto, y Catálogo y En vivo tienen list
     resultados: [producto('Walmart', 2), producto('Selectos', 1.75, { promo: '2x1' })] });
   await terminar();
   // tabla: la celda verde también dice que es la más barata
-  assert.match(ui.el('tabla').innerHTML, /<td class="best"><span class="ok" aria-hidden="true">✓<\/span><a [^>]*>\$0\.85<\/a><span class="vh"> \(más barato\)<\/span><\/td>/);
+  assert.match(ui.el('tabla').innerHTML, /<td class="best"><span class="ok" aria-hidden="true">✓<\/span><a [^>]*>\$0\.85<\/a><span class="vh"> \(más barato\)<\/span><button [^>]*class="copiar" data-url="https:\/\/t\.test\/a2"[^>]*>.*?<\/button><\/td>/);
   // lista compacta: precios con su tienda, el más barato primero, con enlace, y la ☆
   const cat = ui.el('mcat').innerHTML;
   assert.match(cat, /<a class="chip best" href="https:\/\/t\.test\/a2"[^>]*><span class="ok" aria-hidden="true">✓<\/span>Selectos <b>\$0\.85<\/b>[^]*Walmart <b>\$0\.89<\/b>/);

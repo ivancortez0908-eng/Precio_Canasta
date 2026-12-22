@@ -1,3 +1,14 @@
+# Bitácora — 22 de diciembre de 2026 (copiar el enlace de un producto)
+
+## Cambios
+- En Buscar, cada precio con enlace lleva al lado un botón de copiar: copia la dirección del producto en esa tienda y muestra ✓ un momento. Está en la tabla de las tiendas, en la del catálogo (uno por tienda) y, en celular, en los resultados de las tiendas.
+- En el catálogo del celular no se agregó, para no alargar los renglones con varias tiendas.
+- PriceSmart a veces solo da un enlace de búsqueda; en ese caso se copia ese.
+- Si el navegador no permite copiar, se muestra el enlace para copiarlo a mano.
+
+## Validación
+- `tests/interfaz.cjs` comprueba lo copiado en ambas tablas y en celular, con respuestas simuladas.
+
 # Bitácora — 14 de diciembre de 2026 (precio por unidad en rollos)
 
 ## Cambios
