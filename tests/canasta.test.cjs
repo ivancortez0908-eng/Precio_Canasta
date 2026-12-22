@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const { puVisible, equivalente, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, categoria } = require('../comparador.js');
+const { piezas, porPieza, puVisible, equivalente, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, categoria } = require('../comparador.js');
 const os = require('node:os');
 const { pathToFileURL } = require('node:url');
 const { tablaLista, tablaCatalogo, tablaVivo, xlsx } = require('../exportar.js');
@@ -816,15 +816,15 @@ test('historial: solo guarda los precios que cambiaron, sin consultar tiendas, y
 test('exportar resultados: catálogo y tiendas con precios como números, vacíos sin cero y autofiltro en el encabezado', () => {
   const items = [{ n: 'Arroz 1 lb', m: 'Precisa', pu: .85, pl: 'lb', t: [[0, .89], [1, .85]] }, { n: 'Frijol 1 lb', m: '', pu: null, t: [[1, 1.1]] }];
   const t = tablaCatalogo(items, ['Walmart', 'Super Selectos'], () => '1 lb', () => 'Abarrotes');
-  assert.deepEqual(t.cabecera.slice(4), ['Walmart', 'Super Selectos', 'Más barato en', 'Diferencia entre tiendas', 'Precio por unidad', 'Por']);
+  assert.deepEqual(t.cabecera.slice(4), ['Walmart', 'Super Selectos', 'Más barato en', 'Diferencia entre tiendas', 'Precio por unidad', 'Por', 'Piezas', 'Precio por pieza']);
   assert.deepEqual(t.filas[0].slice(4, 7), [.89, .85, 'Super Selectos']);
   assert.ok(Math.abs(t.filas[0][7] - .04 / .85) < 1e-9);
-  assert.deepEqual(t.filas[1].slice(4), ['', 1.1, 'Super Selectos', '', '', '']);   // sin precio: vacío, nunca $0
-  assert.deepEqual(t.formatos.slice(4), ['moneda', 'moneda', '', 'pct', '', '']);
+  assert.deepEqual(t.filas[1].slice(4), ['', 1.1, 'Super Selectos', '', '', '', '', '']);   // sin precio: vacío, nunca $0
+  assert.deepEqual(t.formatos.slice(4), ['moneda', 'moneda', '', 'pct', '', '', '', 'moneda']);
   const v = tablaVivo([{ nombre: 'Leche', marca: 'Salud', tienda: 'Walmart', precio: 2, antes: 2.1, promo: '2 x $3.80', pu: 2, pl: 'L', url: 'https://w.test/1', coincide: true }]);
-  assert.deepEqual(v.filas[0].slice(4), ['Walmart', 2, 2.1, '2 x $3.80', 2, 'L', 'Sí', 'https://w.test/1']);
+  assert.deepEqual(v.filas[0].slice(4), ['Walmart', 2, 2.1, '2 x $3.80', 2, 'L', '', '', 'Sí', 'https://w.test/1']);
   const libro = Buffer.from(xlsx('Resultados del catálogo', 'nota', t)).toString('utf8');
-  assert.match(libro, /<autoFilter ref="A4:J6"\/>/);
+  assert.match(libro, /<autoFilter ref="A4:L6"\/>/);
   assert.match(libro, /_xlnm\._FilterDatabase/);
   assert.match(libro, /<pane ySplit="4"/);
 });
@@ -861,4 +861,38 @@ test('precio por unidad: por ml o g si la presentación es menor que 1 L o 1 lb;
   assert.ok(ui.el('tv').innerHTML.indexOf('$0.600') < ui.el('tv').innerHTML.indexOf('$0.501'));
   const v = tablaVivo([{ nombre: 'Serum 40 ml', tienda: 'Walmart', precio: 20.05, pu: 501.25, pl: 'L', q: 40 }]);
   assert.deepEqual(v.filas[0].slice(8, 10), [.5012, 'ml']);
+});
+
+test('precio por pieza: cuántas piezas dice el nombre y columna «Por pieza» solo si alguna fila las trae', async () => {
+  const casos = { 'Jabón Dove Fresh Pepino 8 pack - 720 g': 8, 'Aceite El Dorado Doy Pack 700 ml': 0, 'Arroz Omoa precocido pack 2 Uds - 708 g': 2,
+    'Cerveza 6 x 355 ml': 6, 'Leche entera 1 L': 0, 'Galleta Club Social 26g 9pack': 9, 'Papel 24 Rollos': 24, 'Huevos docena': 12, 'Pañales 40 unidades': 40 };
+  for (const [n, esperado] of Object.entries(casos)) assert.equal(piezas(n), esperado, n);
+  assert.deepEqual(porPieza({ nombre: 'Jabón Dove 8 pack - 720 g', precio: 7.5 }), { pp: .9375, n: 8 });
+  assert.ok(Math.abs(porPieza({ n: 'Jabón 3 pack', t: [[0, 3], [1, 2.4]] }).pp - .8) < 1e-9);   // catálogo: con el precio más bajo
+  assert.equal(porPieza({ nombre: 'Leche 1 L', precio: 1 }), null);
+  const dove = producto('Walmart', 7.5, { nombre: 'Jabón Dove Fresh Pepino 8 pack - 720 g', q: 720, u: 'g', pu: 4.725, pl: 'lb' });
+  const protex = producto('Selectos', 3.3, { nombre: 'Jabón Dove Protex 3 pack 330 g', q: 330, u: 'g', pu: 4.536, pl: 'lb' });
+  const ui = interfaz({ resultados: [dove, protex] });
+  await terminar();
+  await ui.run('vivo("jabon dove")');
+  let tv = ui.el('tv').innerHTML;
+  assert.match(tv, /data-col="pp"[^]*Por pieza/);
+  assert.match(tv, /\$0\.94<small>por pieza \(8\)<\/small>/);
+  assert.match(tv, /\$1\.10<small>por pieza \(3\)<\/small>/);
+  assert.match(ui.el('mvivo').innerHTML, /\$0\.94 por pieza/);
+  ui.run(`TABLAS.tv = { col: "pp", inv: true }; pintarVivo()`);   // de menor a mayor por pieza
+  tv = ui.el('tv').innerHTML;
+  assert.ok(tv.indexOf('$0.94<small>') < tv.indexOf('$1.10<small>'));
+  const v = tablaVivo([{ nombre: 'Jabón Dove 8 pack - 720 g', tienda: 'Walmart', precio: 7.5, pu: 4.725, pl: 'lb', q: 720 }]);
+  assert.deepEqual(v.filas[0].slice(8, 12), [4.725, 'lb', 8, .9375]);
+  const sin = interfaz({ resultados: [producto('Walmart', 2)] });   // sin piezas: no aparece la columna
+  await terminar();
+  await sin.run('vivo("leche salud")');
+  assert.doesNotMatch(sin.el('tv').innerHTML, /Por pieza/);
+});
+test('tamaño: «cada uno» multiplica por los envases y «1,200 g» son 1200 g (scraper y Worker)', async () => {
+  const { parseTamano } = await import(pathToFileURL(path.join(__dirname, '..', 'scraper', 'normalizar.mjs')).href);
+  const casos = { 'Aceite Capullo 2 Pack 750 ml cada uno - 1500 ml': '1500 ml', '6 Pack Jugos Jumex Variedad 200 mL Cada uno': '1200 ml',
+    'Jabón Max Poder Duox Naranja 3 pack 1,200 g': '1200 g', 'Jabón Dove Fresh Pepino 8 pack - 720 g': '720 g', 'Leche 1,5 L': '1500 ml' };
+  for (const [n, esperado] of Object.entries(casos)) { const t = parseTamano(n); assert.equal(`${t?.q} ${t?.u}`, esperado, n); }
 });

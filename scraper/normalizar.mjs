@@ -9,6 +9,8 @@ const RE_UD = /(\d+)\s*(unidades|und|uds?|pzas?|piezas)(?![a-z])/i;
 const RE_ROLLO = /(\d+)(?:\s*rollos?|r)(?![a-z])/i;
 const RE_PACK = /(\d+)\s*(?:pack|pk)(?![a-z])/i;
 const RE_HOJAS = /(\d+)(?:\s*hojas|h)(?![a-z])/i;
+// Cuántos envases dice el nombre: «2 Pack», «6pk», «pack 2 Uds», «3 unidades»
+const cuantos = t => { const m = t.match(/(\d+)\s*-?\s*(?:pack|pk)(?![a-z])/i) || t.match(/\bpack\s*(\d+)\s*(?:uds?|unidades|und)(?![a-z])/i) || t.match(/(\d+)\s*(?:unidades|und|uds?)(?![a-z])/i); return m ? +m[1] : 0; };
 function conv(v, u) {
   u = u.toLowerCase();
   if (/^(kg|kilos?)$/.test(u)) return v > 60 ? { q: v, u: "g" } : { q: v * 1000, u: "g" };   // "802 kg" en un quitamanchas es 802 g
@@ -26,7 +28,8 @@ function conv(v, u) {
 export const limpiaTam = t => (t || "")
   // Onza líquida («fl oz», «fl. oz», «onzas líquidas», «oz líq») → «floz», que se convierte a ml; «oz» u «onzas» solas son de peso
   .replace(/(\d+(?:[.,]\d+)?)\s*(?:fl\.?\s*oz\.?|onzas?\s+l[ií]quidas?|oz\.?\s*l[ií]q(?:uidas?)?\.?)(?![a-z])/gi, "$1 floz")
-  .replace(/(?<![\w.,])(\d{1,3})\s(\d{3})(?=\s*(?:g|gr|grs|gramos|ml)(?![a-z]))/gi, "$1$2")        // 1 816 g  -> 1816 g
+  .replace(/(?<![\w.,])(\d{1,3})\s(\d{3})(?=\s*(?:g|gr|grs|gramos|ml)(?![a-z]))/gi, "$1$2")
+  .replace(/(?<![\w.,])(\d{1,3}),(\d{3})(?=\s*(?:g|gr|grs|gramos|ml)(?![a-z]))/gi, "$1$2")   // 1,200 g -> 1200 g        // 1 816 g  -> 1816 g
   .replace(/(?<![\w.,])(\d{1,3})\s(\d{3})(?=\s*(?:kg|kilos?|lts?|litros?|l)(?![a-z]))/gi, "$1.$2") // 2 500 kg -> 2.500 kg
   .replace(/\s+/g, " ");
 
@@ -42,6 +45,8 @@ export function parseTamano(nombre) {
       let q = c.q * (m[1] ? +m[1] : 1);
       const pk = t.slice(m.index + m[0].length).match(/(\d+)\s*pack\b/i); // "250 mL 6 Pack" = 6 envases
       if (pk && !m[1]) q *= +pk[1];
+      // «2 Pack 750 ml cada uno» o «6 Pack 200 mL c/u»: el tamaño es de cada envase
+      else if (!m[1] && /^\s*(?:cada\s*un[oa]|c\/u)(?![a-z])/i.test(t.slice(m.index + m[0].length))) { const n = cuantos(t); if (n > 1) q *= n; }
       return { q: Math.round(q), u: c.u };
     }
   }
