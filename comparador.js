@@ -179,7 +179,20 @@
     const b = BASE[x.pl];
     return b && chica ? { pu: x.pu / b[0], pl: b[1] } : { pu: x.pu, pl: x.pl || "" };
   }
-  const api = { puVisible, esChica, equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones };
+  // Cuántas piezas trae: «8 pack», «6pk», «pack 2 Uds», «3 unidades», «12 latas», «4 x 355 ml», «docena». 0 si es una sola.
+  const RE_PIEZAS = [/(?<![\d.,])(\d+)\s*[x×]\s*\d/i, /(?<![\d.,])(\d+)\s*-?\s*(?:pack|pk)(?![a-z])/i, /\bpack\s*(\d+)\s*(?:uds?|unidades|und)(?![a-z])/i,
+    /(?<![\d.,])(\d+)\s*(?:unidades|unidad|und|uds?|pzas?|piezas|sobres|latas|barras|botellas|rollos?)(?![a-z])/i];
+  function piezas(nombre) {
+    const t = norm(nombre);
+    for (const re of RE_PIEZAS) { const m = t.match(re); if (m) return +m[1] > 1 && +m[1] <= 500 ? +m[1] : 0; }
+    return /\bdocena\b/.test(t) ? 12 : 0;
+  }
+  // Precio por pieza de un producto (con su precio más bajo si es del catálogo); null si es una sola pieza
+  function porPieza(x) {
+    const n = piezas(x.nombre || x.n), p = x.precio ?? (x.t?.length ? Math.min(...x.t.map(e => e[1])) : null);
+    return n && p > 0 ? { pp: p / n, n } : null;
+  }
+  const api = { piezas, porPieza, puVisible, esChica, equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Canasta = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

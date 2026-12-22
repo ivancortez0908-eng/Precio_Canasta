@@ -8,6 +8,10 @@ const puDe = x => (x.pu > 0 ? x.pu : 1e9);   // para ordenar: sin precio por uni
 // Por ml o g los valores son pequeños: una cifra más para distinguir $0.501 de $0.509
 const fpv = v => v.pl === "ml" || v.pl === "g" ? "$" + v.pu.toFixed(v.pu < 0.01 ? 4 : v.pu < 1 ? 3 : 2) : fpu(v.pu);
 const puTexto = (x, chica, pre = h => h) => { const v = puVisible(x, chica); return v ? `${pre(fpv(v))}<small>por ${esc(v.pl)}</small>` : "—"; };
+// Precio por pieza (columna «Por pieza»): solo si el nombre dice cuántas trae («8 pack», «6 unidades»)
+const ppDe = x => porPieza(x)?.pp ?? null;
+const ppTexto = x => { const v = porPieza(x); return v ? `${fpu(v.pp)}<small>por pieza (${v.n})</small>` : "—"; };
+const ppCorto = x => { const v = porPieza(x); return v ? ` · ${fpu(v.pp)} por pieza` : ""; };
 const puCorto = (x, chica) => { const v = puVisible(x, chica); return v ? `${fpv(v)} por ${esc(v.pl)}` : ""; };
 const TAG = { ean: "Mismo código de barras", nombre: "Coincide por nombre y tamaño", manual: "Equivalencia verificada" };
 let CAT = "";   // categoría elegida en #cats ("" = todas)
@@ -21,7 +25,7 @@ const tiendasConocidas = new Set();
 let ultimoVivo = [];   // resultados de las tiendas tal como se muestran (filtrados y ordenados), para descargarlos
 // Consultas y opciones por favorito (el objeto, porque un producto puede estar en varias listas)
 const pendientes = new Map();
-const { equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones, puVisible, esChica } = Canasta;
+const { equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones, puVisible, esChica, porPieza } = Canasta;
 // Oferta y precio anterior que reporta cada tienda; solo valen para esa tienda
 const oferta = x => ({ promo: x.promo || null, antes: x.antes > x.precio ? x.antes : null });
 
@@ -436,7 +440,7 @@ function pintarCats() {
   $("cats").hidden = false; $("ffiltro").hidden = false;
 }
 // Resultados del catálogo en el orden de la pantalla (orden por encabezado si se eligió); los usa también «Descargar Excel»
-const resultadosCatalogo = () => ordenarTabla("tabla", filtrar(), (it, c) => c === "n" ? it.n : c === "pu" ? (it.pu > 0 ? it.pu : null) : it.t.find(x => D.supers[x[0]] === c.slice(2))?.[1]);
+const resultadosCatalogo = () => ordenarTabla("tabla", filtrar(), (it, c) => c === "n" ? it.n : c === "pu" ? (it.pu > 0 ? it.pu : null) : c === "pp" ? ppDe(it) : it.t.find(x => D.supers[x[0]] === c.slice(2))?.[1]);
 function render() {
   if (!D) return;
   const S = D.supers;
@@ -452,10 +456,11 @@ function render() {
   $("expcat").hidden = !r.length;
   const vis = r.slice(0, limite);
   visiblesSel.tabla = vis.map(x => ({ tipo: "item", x }));
-  let h = `<thead><tr>${enc("tabla", "n", "Producto", "t", vis.length ? casillaTodos("tabla", vis.map(x => claveSel("item", x))) : "")}${S.map(s => enc("tabla", "s:" + s, s, "n")).join("")}${enc("tabla", "pu", "Por unidad", "n")}${enc("tabla", "fav", "Fav.")}</tr></thead><tbody>`;
+  const conPiezas = vis.some(porPieza);   // la columna «Por pieza» solo aparece si algún producto trae varias piezas
+  let h = `<thead><tr>${enc("tabla", "n", "Producto", "t", vis.length ? casillaTodos("tabla", vis.map(x => claveSel("item", x))) : "")}${S.map(s => enc("tabla", "s:" + s, s, "n")).join("")}${enc("tabla", "pu", "Por unidad", "n")}${conPiezas ? enc("tabla", "pp", "Por pieza", "n") : ""}${enc("tabla", "fav", "Fav.")}</tr></thead><tbody>`;
   const vacio = CAT ? `No hay productos de «${NOMBRES_CATEGORIA[CAT]}»${q ? " con esa búsqueda" : ""} en el catálogo guardado. Toca «Todo» para ver las demás categorías.`
     : `No hay resultados en el catálogo guardado.${q.length > 1 ? " Usa «Buscar en las tiendas» para consultarlo en el momento." : ""}`;
-  if (!r.length) h += `<tr><td colspan="${S.length + 3}">${vacio}</td></tr>`;
+  if (!r.length) h += `<tr><td colspan="${S.length + 3 + conPiezas}">${vacio}</td></tr>`;
   for (const it of r.slice(0, limite)) {
     const min = Math.min(...it.t.map(x => x[1]));
     h += `<tr${SEL.has(claveSel("item", it)) ? ` class="elegida"` : ""}><td><div class="pfila">${casillaSel("item", it, it.n)}${catConFotos ? foto(it.img, it.c) : ""}<div>${esc(it.n)}<small>${it.m ? `<span class="marca">${esc(it.m)}</span>` : "Marca no indicada"}${tam(it) ? " · " + tam(it) : ""}${etqCat(it.c)}${it.k ? `<span class="tag">${TAG[it.k]}</span>` : ""}</small>${desc(it)}${hist("item", it.i, tiendasItem(it))}</div></div></td>` +
@@ -465,7 +470,7 @@ function render() {
         const p = fmt(e[1]), v = e[2] ? `<a href="${esc(e[2])}" target="_blank" rel="noopener">${p}</a>` : p;
         return e[1] === min && it.t.length > 1 ? `<td class="best">${barato(v)}</td>` : `<td>${v}</td>`;
       }).join("") +
-      `<td>${puTexto(it)}</td>` +
+      `<td>${puTexto(it)}</td>` + (conPiezas ? `<td>${ppTexto(it)}</td>` : "") +
       `<td>${estrella(`data-i="${it.i}"`, !!favoritoItem(it))}</td></tr>`;
   }
   $("tabla").innerHTML = h + "</tbody>"; aplicarAnchos("tabla");
@@ -475,7 +480,7 @@ function render() {
     return `<article class="mitem"><div class="mfila${catConFotos ? " confoto" : ""}">${catConFotos ? foto(it.img, it.c) : ""}<span class="mnom">${esc(it.n)}<small>${it.m ? `<span class="marca">${esc(it.m)}</span>` : "Marca no indicada"}${tam(it) ? " · " + tam(it) : ""}${etqCat(it.c)}</small></span>` +
       `<span class="macc">${casillaSel("item", it, it.n)}${estrella(`data-i="${it.i}"`, !!favoritoItem(it))}</span>` +
       `<span class="mprecios">${[...it.t].sort((a, b) => a[1] - b[1]).map(e => chip(S[e[0]], e[1], e[1] === min && it.t.length > 1, "", e[2])).join("")}</span>` +
-      (it.pu > 0 ? `<small class="mpu">${puCorto(it)}</small>` : "") + "</div></article>";
+      (it.pu > 0 || porPieza(it) ? `<small class="mpu">${puCorto(it)}${it.pu > 0 ? ppCorto(it) : ppCorto(it).slice(3)}</small>` : "") + "</div></article>";
   }).join("");
   $("mas").hidden = r.length <= limite;
 }
@@ -503,17 +508,18 @@ function pintarVivo() {
   // Con código: primero el mismo producto, luego las equivalencias aprobadas y después las de nombre y tamaño
   const rango = x => x.porCodigo ? 2 : x.porEquivalencia ? 1 : 0;
   r.sort((a, b) => rango(b) - rango(a) || (o === "pu" ? puDe(a) - puDe(b) : a.precio - b.precio));
-  r = ordenarTabla("tv", r, (x, c) => c === "n" ? x.nombre : c === "tienda" ? x.tienda : c === "precio" ? x.precio : x.pu > 0 ? x.pu : null);
+  r = ordenarTabla("tv", r, (x, c) => c === "n" ? x.nombre : c === "tienda" ? x.tienda : c === "precio" ? x.precio : c === "pp" ? ppDe(x) : x.pu > 0 ? x.pu : null);
   const etq = x => x.porCodigo ? `<span class="tag">${TAG.ean}</span>` : x.porEquivalencia ? `<span class="tag">${TAG.manual}</span>` : codigoRV && x.coincide ? `<span class="tag">${TAG.nombre}</span>` : "";
   const min = r.length ? Math.min(...r.map(x => x.precio)) : 0, conFotos = RV.some(x => fotoOk(x.img));
   visiblesSel.tv = r.map(x => ({ tipo: "vivo", x }));
   ultimoVivo = r; $("expvivo").hidden = !r.length;
+  const conPiezas = r.some(porPieza);
   $("tv").innerHTML = r.length
-    ? `<thead><tr>${enc("tv", "n", "Producto", "t", casillaTodos("tv", r.map(x => claveSel("vivo", x))))}${enc("tv", "tienda", "Tienda", "t")}${enc("tv", "precio", "Precio", "n")}${enc("tv", "pu", "Por unidad", "n")}${enc("tv", "fav", "Fav.")}</tr></thead><tbody>` + r.map(x => `<tr${SEL.has(claveSel("vivo", x)) ? ` class="elegida"` : ""}>
+    ? `<thead><tr>${enc("tv", "n", "Producto", "t", casillaTodos("tv", r.map(x => claveSel("vivo", x))))}${enc("tv", "tienda", "Tienda", "t")}${enc("tv", "precio", "Precio", "n")}${enc("tv", "pu", "Por unidad", "n")}${conPiezas ? enc("tv", "pp", "Por pieza", "n") : ""}${enc("tv", "fav", "Fav.")}</tr></thead><tbody>` + r.map(x => `<tr${SEL.has(claveSel("vivo", x)) ? ` class="elegida"` : ""}>
         <td><div class="pfila">${casillaSel("vivo", x, x.nombre)}${conFotos ? foto(x.img, x.c) : ""}<div>${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></div></div></td>
         <td><span class="store">${esc(x.tienda)}</span></td>
         <td class="${x.precio === min && r.length > 1 ? "best" : ""}">${(x.precio === min && r.length > 1 ? barato : h => h)(`<a href="${esc(x.url)}" target="_blank" rel="noopener">${fmt(x.precio)}</a>`)}${notaOferta({ p: x.precio, ...oferta(x) })}</td>
-        <td>${puTexto(x)}</td>
+        <td>${puTexto(x)}</td>${conPiezas ? `<td>${ppTexto(x)}</td>` : ""}
         <td>${estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x))}</td></tr>`).join("") + "</tbody>"
     : visibles.length ? `<tbody><tr><td>${sinCat()}</td></tr></tbody>` : "";
   aplicarAnchos("tv");
@@ -521,7 +527,7 @@ function pintarVivo() {
   $("mvivo").innerHTML = r.map(x => `<article class="mitem"><div class="mfila${conFotos ? " confoto" : ""}">${conFotos ? foto(x.img, x.c) : ""}<span class="mnom">${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></span>` +
     `<span class="macc">${casillaSel("vivo", x, x.nombre)}${estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x))}</span>` +
     `<span class="mprecios">${chip(x.tienda, x.precio, x.precio === min && r.length > 1, leerPromo(x.promo) ? "<i>oferta</i>" : "", x.url)}</span>` +
-    `<span class="mpu">${x.pu > 0 ? `<small>${puCorto(x)}</small>` : ""}${notaOferta({ p: x.precio, ...oferta(x) })}</span></div></article>`).join("") + (!r.length && visibles.length ? `<p class="msg">${sinCat()}</p>` : "");
+    `<span class="mpu">${x.pu > 0 || porPieza(x) ? `<small>${puCorto(x)}${x.pu > 0 ? ppCorto(x) : ppCorto(x).slice(3)}</small>` : ""}${notaOferta({ p: x.precio, ...oferta(x) })}</span></div></article>`).join("") + (!r.length && visibles.length ? `<p class="msg">${sinCat()}</p>` : "");
 }
 // Estado de la búsqueda: el detalle va en el panel «!»; a la vista solo lo que pide hacer algo (buscando, error, sin resultados)
 function estadoVivo(detalle, breve = "") {
@@ -694,18 +700,19 @@ function pintarGrupos() {
   $("gresumen").innerHTML = (mpu ? `<p class="gmejor">Más barato por ${esc(plv)}: <b>${nom(mpu)}</b> en ${esc(mpu.tienda)}, ${fpv(pv(mpu))} por ${esc(plv)} (${fmt(mpu.precio)}).</p>` : "") +
     (mp && mp !== mpu ? `<p>Precio más bajo: ${nom(mp)} en ${esc(mp.tienda)}, ${fmt(mp.precio)}.</p>` : "") +
     `<p class="msg">En cada tienda: ${Object.entries(porTienda).map(([t, v]) => `${esc(t)} ${comparable(v) ? `${fpv(pv(v))} por ${esc(plv)}` : fmt(v.precio)} (${esc(v.marca || v.nombre)})`).join(" · ")}</p>`;
+  const conPiezasG = vs.some(porPieza);
   const precio = v => v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${fmt(v.precio)}</a>` : fmt(v.precio);
-  $("tgrupo").innerHTML = `<thead><tr><th>Variante</th><th>Tienda</th><th>Precio</th><th>Por unidad</th><th>Fecha</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>` +
+  $("tgrupo").innerHTML = `<thead><tr><th>Variante</th><th>Tienda</th><th>Precio</th><th>Por unidad</th>${conPiezasG ? "<th>Por pieza</th>" : ""}<th>Fecha</th><th><span class="vh">Acciones</span></th></tr></thead><tbody>` +
     vs.map(v => `<tr><td><div class="pfila">${foto(v.img, categoria(v.nombre))}<div>${esc(v.nombre)}<small>${v.marca ? `<span class="marca">${esc(v.marca)}</span>` : "Marca no indicada"}${tam(v) ? " · " + tam(v) : ""}</small></div></div></td>` +
       `<td><span class="store">${esc(v.tienda)}</span></td>` +
       `<td class="${v.precio === minP && vs.length > 1 ? "best" : ""}">${v.precio === minP && vs.length > 1 ? barato(precio(v)) : precio(v)}</td>` +
-      `<td class="${comparable(v) && v.pu === minPu && vs.length > 1 ? "best" : ""}">${puTexto(v, comparable(v) ? chica : undefined, comparable(v) && v.pu === minPu && vs.length > 1 ? barato : h => h)}</td>` +
+      `<td class="${comparable(v) && v.pu === minPu && vs.length > 1 ? "best" : ""}">${puTexto(v, comparable(v) ? chica : undefined, comparable(v) && v.pu === minPu && vs.length > 1 ? barato : h => h)}</td>` + (conPiezasG ? `<td>${ppTexto(v)}</td>` : "") +
       `<td><small class="f">${v.f ? "al " + fecha(v.f) : ""}${v.src === "cat" ? " · catálogo" : ""}</small></td>` +
       `<td><button class="rm" data-a="gquitar" data-k="${esc(v.k)}" aria-label="Quitar ${esc(v.nombre)} de ${esc(v.tienda)} del grupo">Quitar</button></td></tr>`).join("") + "</tbody>";
   $("mgrupo").innerHTML = vs.map(v => `<article class="mitem"><div class="mfila confoto">${foto(v.img, categoria(v.nombre))}<span class="mnom">${esc(v.nombre)}<small>${v.marca ? `<span class="marca">${esc(v.marca)}</span>` : "Marca no indicada"}${tam(v) ? " · " + tam(v) : ""}</small></span>` +
     `<button class="rm" data-a="gquitar" data-k="${esc(v.k)}" aria-label="Quitar ${esc(v.nombre)} de ${esc(v.tienda)} del grupo">Quitar</button>` +
     `<span class="mprecios">${chip(v.tienda, v.precio, (comparable(v) ? v.pu === minPu : v.precio === minP) && vs.length > 1, "", v.url)}</span>` +
-    `<span class="mpu">${v.pu > 0 ? `<small>${puCorto(v, comparable(v) ? chica : undefined)}</small>` : ""}<small class="f">${v.f ? "al " + fecha(v.f) : ""}</small></span></div></article>`).join("");
+    `<span class="mpu">${v.pu > 0 || porPieza(v) ? `<small>${puCorto(v, comparable(v) ? chica : undefined)}${v.pu > 0 ? ppCorto(v) : ppCorto(v).slice(3)}</small>` : ""}<small class="f">${v.f ? "al " + fecha(v.f) : ""}</small></span></div></article>`).join("");
 }
 $("tgrupo").onclick = e => {
   const b = e.target.closest("button[data-a=gquitar]"); if (!b || !GACTIVO) return;
