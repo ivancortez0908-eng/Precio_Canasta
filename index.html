@@ -102,6 +102,8 @@ td .marca{font-weight:600;color:var(--marca)}
 .cats button[aria-pressed=true]::before{content:"✓ "}
 .store{display:inline-block;font-size:.8rem;padding:1px 10px;border-radius:999px;background:var(--btn);font-weight:600}
 .star{background:none;font-size:1.4rem;line-height:1;padding:2px 8px;color:var(--mute)}.star:hover{background:var(--btn)}.star[aria-pressed=true]{color:#e0a100}
+/* copiar el enlace del producto, junto al precio */
+.copiar{background:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;margin-left:2px;vertical-align:middle;color:var(--mute)}.copiar:hover{background:var(--btn);color:var(--ink)}.copiar.si,td.best .copiar{color:var(--bestInk)}
 .stp{display:inline-flex;align-items:center;gap:4px}.stp button{padding:2px 10px;font-size:1.1rem;line-height:1.2}
 .rm{color:var(--warn);padding:4px 10px}
 .qty{width:56px;padding:6px;text-align:center;font:inherit;border:1px solid var(--borde);border-radius:6px;background:var(--surf);color:var(--ink)}
@@ -235,7 +237,7 @@ a.chip{text-decoration:none}
   #fbuscar{flex-wrap:nowrap}#fbuscar input{min-width:0}.scanbtn{flex:none;width:44px;padding:0}
   /* zonas táctiles de 44 px en celular */
   main button,main select,main input[type=search],.qty,dialog button,.ayuda button{min-height:44px}
-  .mfila .star{min-width:44px;min-height:44px}details summary{padding:12px 0;line-height:20px}
+  .mfila .star,.mfila .copiar{min-width:44px;min-height:44px}#mvivo .mprecios{align-items:center}details summary{padding:12px 0;line-height:20px}
   .chip{padding:5px 10px}header.top{padding:0 10px}
   /* celular compacto */
   main{margin-top:10px;gap:8px}.intro{display:none}#p1,#p2,#p3,.seccion{gap:8px}
@@ -419,6 +421,7 @@ a.chip{text-decoration:none}
     <div class="guia-acc"><button id="guiasalir" class="salir">Salir de la guía</button><button id="guiaant">Anterior</button><button id="guiasig" class="pri">Siguiente</button></div>
   </div>
 </dialog>
+<span class="vh" id="copiaest" role="status"></span>
 <section id="imprimir" aria-hidden="true"></section>
 
 <!-- ?v= obliga al navegador a descargar los archivos nuevos junto con esta página: súbelo al cambiar cualquiera de ellos -->
