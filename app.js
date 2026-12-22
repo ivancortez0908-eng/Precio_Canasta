@@ -480,9 +480,10 @@ function render() {
   $("mas").hidden = r.length <= limite;
 }
 
-// Oferta de una tienda: si se cumple con la cantidad pedida, muestra el subtotal; si no, cuántas faltan
+// Precio anterior con su % de descuento y oferta de una tienda: si se cumple con la cantidad pedida, muestra el subtotal; si no, cuántas faltan
 function notaOferta(v, cant) {
-  const pr = leerPromo(v.promo), antes = v.antes > v.p ? `<small class="antes">antes ${fmt(v.antes)}</small>` : "";
+  const pr = leerPromo(v.promo), dto = v.antes > v.p ? Math.round((1 - v.p / v.antes) * 100) : 0,
+    antes = v.antes > v.p ? `<small class="antes"><s>antes ${fmt(v.antes)}</s>${dto >= 1 ? ` <b><span class="vh">descuento: </span>−${dto} %</b>` : ""}</small>` : "";
   if (!pr) return antes;
   const txt = pr.total != null ? `${pr.n} x ${fmt(pr.total)}` : pr.segundo != null ? `2.ª unidad al ${pr.segundo}% de descuento` : `${pr.n}x${pr.paga}`;
   if (!(costo(v, pr.n) < Math.round(v.p * 100) * pr.n)) return antes;
