@@ -134,9 +134,12 @@ const server = http.createServer((req, res) => {
     await page.getByRole('button', { name: 'Buscar en las tiendas' }).click();
     // El más barato no se indica solo con color
     assert.match(await page.locator('#tv td.best').innerText(), /✓[^]*\$1\.75[^]*\(más barato\)/);
+    // Precio anterior y descuento en la misma línea: de $2.10 a $2.00 = 5 %
+    assert.match(await page.locator('#tv small.antes').innerText(), /antes \$2\.10[^]*−5 %/);
     // Fotos: la de Walmart carga; la de Selectos no existe y queda el recuadro de su categoría. El catálogo también lleva foto.
     await page.waitForFunction(() => document.querySelectorAll('#tv .foto.sin').length === 1 && document.querySelector('#tv img.foto')?.naturalWidth > 0);
     assert.equal(await page.locator('#tv img.foto').getAttribute('referrerpolicy'), 'no-referrer');
+    if (process.env.CANASTA_CAPTURAS) await page.locator('#secvivo').screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'envivo-escritorio.png') });
     const [xviv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar Excel de los resultados de las tiendas' }).click()]);
     assert.match(xviv.suggestedFilename(), /^resultados-tiendas-leche-salud-\d{4}-\d{2}-\d{2}\.xlsx$/);
     if (process.env.CANASTA_CAPTURAS) fs.copyFileSync(await xviv.path(), path.join(process.env.CANASTA_CAPTURAS, 'resultados-tiendas.xlsx'));
@@ -298,7 +301,7 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('#tv').isVisible(), false);
     const vivoMovil = await page.locator('#mvivo').innerText();
     assert.match(vivoMovil, /✓\s*Super Selectos\s*\$1\.75/);
-    assert.match(vivoMovil, /Walmart\s*\$2\.00\s*oferta[^]*Oferta 2 x \$3\.80/);
+    assert.match(vivoMovil, /Walmart\s*\$2\.00\s*oferta[^]*antes \$2\.10[^]*−5 %[^]*Oferta 2 x \$3\.80/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     if (process.env.CANASTA_CAPTURAS) await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'envivo-movil.png') });
     await page.mouse.move(0, 0);
