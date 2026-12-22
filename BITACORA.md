@@ -1,3 +1,19 @@
+# Bitácora — 22 de diciembre de 2026 (columna «Por pieza»)
+
+## Cambios
+- Nueva columna «Por pieza» junto a «Por unidad» (catálogo, resultados de las tiendas y Grupos; en celular, «· $0.94 por pieza»; en Excel, «Piezas» y «Precio por pieza»). Las piezas se leen del nombre: «8 pack», «6pk», «pack 2 Uds», «6 x 355 ml», «40 unidades», «12 latas», «24 rollos», «docena» (`Canasta.piezas`). La columna solo aparece si algún producto de la tabla trae varias piezas; en el catálogo usa el precio más bajo.
+- Tamaño (scraper y Worker): «2 Pack 750 ml cada uno» / «c/u» multiplica por los envases; «1,200 g» = 1200 g (antes 1 g). Las tiendas no escriben igual el peso de los packs (total o por pieza): solo se corrige lo explícito.
+- Worker `VERSION` 2026-12-22. Sin consultas nuevas. `?v=2026-12-22-e`.
+
+## Validación
+- `node --test tests/canasta.test.cjs` (2 pruebas nuevas) y `node tests/interfaz.cjs`.
+
+# Bitácora — 22 de diciembre de 2026 (% de descuento)
+
+## Cambios
+- Junto al precio anterior tachado se muestra el descuento: «antes $5.25 −20 %», en los resultados de las tiendas y en Mi lista (computadora y celular). Es la diferencia entre el precio anterior que reporta la tienda y el actual, redondeada; si es menor de 1 % no se muestra.
+- Sin consultas nuevas ni cambios en el Worker. `?v=2026-12-22-c`.
+
 # Bitácora — 14 de diciembre de 2026 (precio por unidad en rollos)
 
 ## Cambios
