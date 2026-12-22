@@ -134,6 +134,19 @@ const server = http.createServer((req, res) => {
     await page.getByRole('button', { name: 'Buscar en las tiendas' }).click();
     // El más barato no se indica solo con color
     assert.match(await page.locator('#tv td.best').innerText(), /✓[^]*\$1\.75[^]*\(más barato\)/);
+    // Copiar el enlace del producto: en la tabla de las tiendas y en la del catálogo, sin abrir el cuadro de listas
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
+    for (const t of ['#tv', '#tabla']) {
+      if (!await page.locator(t + ' .copiar').count()) { await page.evaluate(() => { $('q').value = ''; render(); }); }
+      const b = page.locator(t + ' .copiar').first(), enlace = await b.locator('xpath=../a').getAttribute('href');
+      await b.click();
+      await page.locator(t + ' .copiar.si').waitFor();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), enlace);
+      assert.equal(await page.locator('#copiaest').textContent(), 'Enlace copiado');
+      if (process.env.CANASTA_CAPTURAS) await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'copiar-' + t.slice(1) + '.png') });
+    }
+    await page.evaluate(() => { $('q').value = 'leche salud'; render(); });
+    assert.equal(await page.evaluate(() => $('dlista').open), false);
     // Precio anterior y descuento en la misma línea: de $2.10 a $2.00 = 5 %
     assert.match(await page.locator('#tv small.antes').innerText(), /antes \$2\.10[^]*−5 %/);
     // Fotos: la de Walmart carga; la de Selectos no existe y queda el recuadro de su categoría. El catálogo también lleva foto.
@@ -299,6 +312,12 @@ const server = http.createServer((req, res) => {
     await page.getByRole('button', { name: 'Buscar en las tiendas' }).click();
     await page.locator('#mvivo .mitem').first().waitFor();
     assert.equal(await page.locator('#tv').isVisible(), false);
+    const copiaMovil = page.locator('#mvivo .copiar').first(), cajaCopia = await copiaMovil.boundingBox();
+    assert.ok(cajaCopia.width >= 44 && cajaCopia.height >= 44 && cajaCopia.x + cajaCopia.width <= 390, JSON.stringify(cajaCopia));
+    await copiaMovil.click();
+    await page.locator('#mvivo .copiar.si').waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.locator('#mvivo a.chip').first().getAttribute('href'));
+    if (process.env.CANASTA_CAPTURAS) await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'copiar-movil.png') });
     const vivoMovil = await page.locator('#mvivo').innerText();
     assert.match(vivoMovil, /✓\s*Super Selectos\s*\$1\.75/);
     assert.match(vivoMovil, /Walmart\s*\$2\.00\s*oferta[^]*antes \$2\.10[^]*−5 %[^]*Oferta 2 x \$3\.80/);

@@ -152,6 +152,24 @@ function chip(tienda, precio, mejor, extra = "", url = "") {
   const dentro = `${mejor ? `<span class="ok" aria-hidden="true">✓</span>` : ""}${esc(tienda)} <b>${fmt(precio)}</b>${extra}${mejor ? `<span class="vh"> (más barato)</span>` : ""}`;
   return url ? `<a class="chip${mejor ? " best" : ""}" href="${esc(url)}" target="_blank" rel="noopener">${dentro}</a>` : `<span class="chip${mejor ? " best" : ""}">${dentro}</span>`;
 }
+// Botón que copia el enlace del producto en su tienda (junto al precio en los resultados)
+const ICONO_COPIAR = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>`;
+const botonCopiar = (url, nombre, tienda) => url ? `<button type="button" class="copiar" data-url="${esc(url)}" title="Copiar enlace" aria-label="Copiar enlace de ${esc(nombre)} en ${esc(tienda)}">${ICONO_COPIAR}</button>` : "";
+// Devuelve true si el clic fue en un botón de copiar. Al copiar, el ícono cambia a ✓ un momento y #copiaest lo anuncia.
+function copiarEnlace(e) {
+  const b = e.target.closest(".copiar");
+  if (!b) return false;
+  const url = b.dataset.url;
+  (async () => {
+    try { await navigator.clipboard.writeText(url); }
+    catch { prompt("Copia este enlace del producto:", url); return; }
+    b.innerHTML = `<span aria-hidden="true">✓</span>`; b.classList.add("si"); b.title = "Enlace copiado";
+    $("copiaest").textContent = "Enlace copiado";
+    clearTimeout(b.espera);
+    b.espera = setTimeout(() => { b.innerHTML = ICONO_COPIAR; b.classList.remove("si"); b.title = "Copiar enlace"; $("copiaest").textContent = ""; }, 1500);
+  })();
+  return true;
+}
 const estrella = (attr, on) => `<button class="star" ${attr} aria-pressed="${on}" aria-label="${on ? "Guardado en una lista; cambiar listas" : "Guardar en una lista"}">${on ? "★" : "☆"}</button>`;
 
 // Agrega o quita un producto de una lista. Cada lista guarda su propia copia (cantidad y elecciones).
@@ -462,8 +480,8 @@ function render() {
       S.map((_, si) => {
         const e = it.t.find(x => x[0] === si);
         if (!e) return `<td class="na">—</td>`;
-        const p = fmt(e[1]), v = e[2] ? `<a href="${esc(e[2])}" target="_blank" rel="noopener">${p}</a>` : p;
-        return e[1] === min && it.t.length > 1 ? `<td class="best">${barato(v)}</td>` : `<td>${v}</td>`;
+        const p = fmt(e[1]), v = e[2] ? `<a href="${esc(e[2])}" target="_blank" rel="noopener">${p}</a>` : p, copia = botonCopiar(e[2], it.n, S[si]);
+        return e[1] === min && it.t.length > 1 ? `<td class="best">${barato(v)}${copia}</td>` : `<td>${v}${copia}</td>`;
       }).join("") +
       `<td>${puTexto(it)}</td>` +
       `<td>${estrella(`data-i="${it.i}"`, !!favoritoItem(it))}</td></tr>`;
@@ -513,7 +531,7 @@ function pintarVivo() {
     ? `<thead><tr>${enc("tv", "n", "Producto", "t", casillaTodos("tv", r.map(x => claveSel("vivo", x))))}${enc("tv", "tienda", "Tienda", "t")}${enc("tv", "precio", "Precio", "n")}${enc("tv", "pu", "Por unidad", "n")}${enc("tv", "fav", "Fav.")}</tr></thead><tbody>` + r.map(x => `<tr${SEL.has(claveSel("vivo", x)) ? ` class="elegida"` : ""}>
         <td><div class="pfila">${casillaSel("vivo", x, x.nombre)}${conFotos ? foto(x.img, x.c) : ""}<div>${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></div></div></td>
         <td><span class="store">${esc(x.tienda)}</span></td>
-        <td class="${x.precio === min && r.length > 1 ? "best" : ""}">${(x.precio === min && r.length > 1 ? barato : h => h)(`<a href="${esc(x.url)}" target="_blank" rel="noopener">${fmt(x.precio)}</a>`)}${notaOferta({ p: x.precio, ...oferta(x) })}</td>
+        <td class="${x.precio === min && r.length > 1 ? "best" : ""}">${(x.precio === min && r.length > 1 ? barato : h => h)(`<a href="${esc(x.url)}" target="_blank" rel="noopener">${fmt(x.precio)}</a>`)}${botonCopiar(x.url, x.nombre, x.tienda)}${notaOferta({ p: x.precio, ...oferta(x) })}</td>
         <td>${puTexto(x)}</td>
         <td>${estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x))}</td></tr>`).join("") + "</tbody>"
     : visibles.length ? `<tbody><tr><td>${sinCat()}</td></tr></tbody>` : "";
@@ -521,7 +539,7 @@ function pintarVivo() {
   // Celular: un renglón por resultado con su tienda, precio, oferta y ☆
   $("mvivo").innerHTML = r.map(x => `<article class="mitem"><div class="mfila${conFotos ? " confoto" : ""}">${conFotos ? foto(x.img, x.c) : ""}<span class="mnom">${esc(x.nombre)}<small>${x.marca ? `<span class="marca">${esc(x.marca)}</span>` : "Marca no indicada"}${tam(x) ? " · " + tam(x) : ""}${etqCat(x.c)}${etq(x)}</small></span>` +
     `<span class="macc">${casillaSel("vivo", x, x.nombre)}${estrella(`data-id="${esc(x.id)}"`, !!favoritoVivo(x))}</span>` +
-    `<span class="mprecios">${chip(x.tienda, x.precio, x.precio === min && r.length > 1, leerPromo(x.promo) ? "<i>oferta</i>" : "", x.url)}</span>` +
+    `<span class="mprecios">${chip(x.tienda, x.precio, x.precio === min && r.length > 1, leerPromo(x.promo) ? "<i>oferta</i>" : "", x.url)}${botonCopiar(x.url, x.nombre, x.tienda)}</span>` +
     `<span class="mpu">${x.pu > 0 ? `<small>${puCorto(x)}</small>` : ""}${notaOferta({ p: x.precio, ...oferta(x) })}</span></div></article>`).join("") + (!r.length && visibles.length ? `<p class="msg">${sinCat()}</p>` : "");
 }
 // Estado de la búsqueda: el detalle va en el panel «!»; a la vista solo lo que pide hacer algo (buscando, error, sin resultados)
@@ -1086,6 +1104,7 @@ $("fchips").onclick = e => {
   aplicarFiltros(); $("ftexto").focus?.();
 };
 $("tabla").onclick = e => {
+  if (copiarEnlace(e)) return;
   const b = e.target.closest(".star");
   if (b) abrirListas({ tipo: "item", x: D.items[+b.dataset.i] });
 };
@@ -1150,6 +1169,7 @@ $("mvivo").onclick = e => $("tv").onclick(e);
 $("vertodos").onclick = () => { verTodos = !verTodos; pintarVivo(); };
 $("infov").onclick = () => panelVivo($("infopanel").hidden);
 $("tv").onclick = e => {
+  if (copiarEnlace(e)) return;
   const b = e.target.closest(".star"), x = b && RV.find(r => r.id === b.dataset.id);
   if (x) abrirListas({ tipo: "vivo", x });
 };
