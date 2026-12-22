@@ -105,7 +105,7 @@ Siempre de arriba abajo: **controles → estado → tabla → resumen**.
 | filtro por categoría | `div#cats.cats > button[data-c][aria-pressed]` con el tono de la categoría; la elegida lleva borde del color del texto y «✓» (no solo color). Una a la vez; «Todo» (`data-c=""`) con borde gris. En celular, una fila que se desliza de lado (44 px de alto) |
 | precio más barato | `td.best` con `barato(html)` (✓ visible + «(más barato)» en `.vh`); nunca solo el color verde |
 | sin dato | `td.na` con texto («Sin coincidencia», «Tienda sin respuesta», «Descartado por ti»); nunca cero dólares |
-| oferta | `small.promo` («Oferta 2 x … · lleva 2 para aplicarla»), `small.promo.si` cuando ya se aplica, `small.antes` tachado |
+| oferta | `small.promo` («Oferta 2 x … · lleva 2 para aplicarla»), `small.promo.si` cuando ya se aplica, `small.antes`: precio anterior tachado (`<s>`) y al lado el descuento en verde («−20 %», redondeado; se omite si es menor de 1 %) |
 | fecha y origen | `small.f` («al 20/10 · Elegido por ti») y `small.product-source` |
 | elegir otra opción | `details.opciones[data-fav][data-store] > summary + select` + `button.retry[data-a=opciones]` «Buscar más opciones»; en la tabla dentro de la celda, en celular en `.msel` a todo el renglón. Sigue abierto aunque lleguen precios, y la lista no se redibuja mientras el selector tiene el foco |
 | semáforo | `.totals > .tot.v|.a|.r` con `.dot`, `.tn`, `b`, `.tl` y la `.leyenda` |

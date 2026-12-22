@@ -307,7 +307,10 @@ test('la oferta de una tienda se guarda con su precio y se aplica al subir la ca
   assert.equal(ui.saved()[0].t.Walmart.promo, '2 x $3.20');
   assert.equal(ui.saved()[0].t.Selectos.promo, null);
   assert.match(ui.el('tfav').innerHTML, /Oferta 2 x \$3\.20 · lleva 2 para aplicarla/);
-  assert.match(ui.el('tfav').innerHTML, /antes \$2\.25/);
+  assert.match(ui.el('tfav').innerHTML, /<s>antes \$2\.25<\/s> <b>.*?−11 %<\/b>/);
+  assert.match(ui.run('notaOferta({ p: 4.2, antes: 5.25 })'), /−20 %/);
+  assert.doesNotMatch(ui.run('notaOferta({ p: 9.99, antes: 10 })'), /%/);   // menos de 1 %: solo el precio anterior
+  assert.equal(ui.run('notaOferta({ p: 5, antes: null })'), '');
   assert.match(ui.el('favtot').innerHTML, /\$2\.00[^]*\$1\.75/);
   ui.run('$("tfav").onclick({target:{closest:()=>({dataset:{a:"mas",id:FAV[0].id}})}})');
   assert.match(ui.el('tfav').innerHTML, /Oferta 2 x \$3\.20 · aplicada: \$3\.20 por 2/);

@@ -9,6 +9,12 @@
 ## Validación
 - `tests/interfaz.cjs` comprueba lo copiado en ambas tablas y en celular, con respuestas simuladas.
 
+# Bitácora — 22 de diciembre de 2026 (% de descuento)
+
+## Cambios
+- Junto al precio anterior tachado se muestra el descuento: «antes $5.25 −20 %», en los resultados de las tiendas y en Mi lista (computadora y celular). Es la diferencia entre el precio anterior que reporta la tienda y el actual, redondeada; si es menor de 1 % no se muestra.
+- Sin consultas nuevas ni cambios en el Worker. `?v=2026-12-22-c`.
+
 # Bitácora — 14 de diciembre de 2026 (precio por unidad en rollos)
 
 ## Cambios
