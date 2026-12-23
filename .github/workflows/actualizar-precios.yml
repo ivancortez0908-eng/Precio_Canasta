@@ -1,9 +1,12 @@
 name: Actualizar precios
 on:
-  schedule: [{ cron: "0 12 * * 1,4" }]  # lunes y jueves, 6:00 a. m. hora de El Salvador
+  schedule: [{ cron: "0 12 * * *" }]    # todos los días, 6:00 a. m. hora de El Salvador (para volver a lunes y jueves: "0 12 * * 1,4")
   workflow_dispatch: {}                  # botón "Run workflow"
 permissions:
   contents: write
+concurrency:                             # si GitHub atrasa una corrida, la siguiente espera en vez de chocar al guardar
+  group: actualizar-precios
+  cancel-in-progress: false
 jobs:
   scrape:
     runs-on: ubuntu-latest

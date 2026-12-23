@@ -6,7 +6,7 @@ Comparador de precios de supermercados de El Salvador. Descarga el catálogo com
 1. `scraper/catalogo.mjs` descarga todo el catálogo de cada tienda activa a `data/catalogo/<tienda>.json` (la base de productos).
 2. `scraper/emparejar.mjs` agrupa los productos equivalentes entre tiendas y genera `data/productos.json`, que lee la página.
 3. `scraper/historial.mjs` guarda en `data/historial.json` los precios que cambiaron (sin consultar las tiendas).
-4. Una GitHub Action ejecuta los tres pasos lunes y jueves (o a mano en **Actions → Actualizar precios → Run workflow**).
+4. Una GitHub Action ejecuta los tres pasos todos los días a las 6:00 a. m. de El Salvador (o a mano en **Actions → Actualizar precios → Run workflow**).
 
 ## Cómo se decide que dos productos son iguales
 1. **Código de barras (EAN):** la señal más confiable. Solo se usa si su dígito de control es correcto y tiene al menos 8 cifras significativas (los códigos internos cortos de productos a granel no se usan).
