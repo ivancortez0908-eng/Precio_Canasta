@@ -25,7 +25,7 @@ const tiendasConocidas = new Set();
 let ultimoVivo = [];   // resultados de las tiendas tal como se muestran (filtrados y ordenados), para descargarlos
 // Consultas y opciones por favorito (el objeto, porque un producto puede estar en varias listas)
 const pendientes = new Map();
-const { equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones, puVisible, esChica, porPieza } = Canasta;
+const { equivalente, precioValido, resumir, leerPromo, costo, detalleOferta, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones, puVisible, esChica, porPieza } = Canasta;
 // Oferta y precio anterior que reporta cada tienda; solo valen para esa tienda
 const oferta = x => ({ promo: x.promo || null, antes: x.antes > x.precio ? x.antes : null });
 
@@ -574,6 +574,7 @@ function render() {
       (it.pu > 0 || porPieza(it) ? `<small class="mpu">${puCorto(it)}${it.pu > 0 ? ppCorto(it) : ppCorto(it).slice(3)}</small>` : "") + "</div></article>";
   }).join("");
   $("mas").hidden = r.length <= limite;
+  pintarOfertas();
 }
 
 // Precio anterior con su % de descuento y oferta de una tienda: si se cumple con la cantidad pedida, muestra el subtotal; si no, cuántas faltan
@@ -586,6 +587,79 @@ function notaOferta(v, cant) {
   if (cant == null) return `${antes}<small class="promo">Oferta ${txt}</small>`;
   return `${antes}<small class="promo${cant >= pr.n ? " si" : ""}">Oferta ${txt}${cant >= pr.n ? ` · aplicada: ${fmt(costo(v, cant) / 100)} por ${cant}` : ` · lleva ${pr.n} para aplicarla`}</small>`;
 }
+
+// ---------- Ofertas vigentes (slides en Buscar) ----------
+// data/ofertas.json lo arma la lectura diaria (scraper/ofertas.mjs) con la oferta y el precio anterior que publica cada tienda.
+// Se ve con el buscador vacío; la categoría y los filtros de texto también lo filtran.
+// Cada oferta es de UNA tienda. Las que traen fecha de fin y ya terminaron no se muestran.
+let OF = null, cargandoOf = null, OSELLO = "";
+const OMAX = 60;   // slides dibujadas a la vez; el resto se ve eligiendo una tienda o un tipo de oferta
+const hoyLocal = () => dia(new Date().toISOString());
+function cargarOfertas() {
+  return cargandoOf ??= fetch("data/ofertas.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : null)).then(x => {
+    if (!x || !Array.isArray(x.items) || !Array.isArray(x.supers)) { OF = { items: [], supers: [], fechas: [] }; return; }
+    const hoy = hoyLocal();
+    x.items = x.items.filter(o => x.supers[o.t] && precioValido(o.p) && !(o.h && o.h < hoy)).map(o => {
+      const d = detalleOferta({ p: o.p, promo: o.o, antes: o.a });
+      return d && { ...o, tienda: x.supers[o.t], fecha: x.fechas?.[o.t] || x.actualizado, d, c: categoria(o.n), s: `${o.n} ${o.m || ""}`,
+        u: /^https:\/\//.test(o.u || "") ? o.u : "", img: fotoOk(o.img) ? o.img : "" };
+    }).filter(Boolean).sort((a, b) => b.d.pct - a.d.pct || a.n.localeCompare(b.n, "es"));
+    OF = x;
+    $("otienda").innerHTML = `<option value="">Todas las tiendas</option>` + [...new Set(x.items.map(o => o.tienda))].sort((a, b) => a.localeCompare(b, "es"))
+      .map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  }).catch(() => { OF = { items: [], supers: [], fechas: [] }; }).finally(() => pintarOfertas());
+}
+const ofertasVisibles = () => {
+  const tipo = $("otipo").value, tienda = $("otienda").value;
+  return (OF?.items || []).filter(o => (!tipo || o.d.tipos.includes(tipo)) && (!tienda || o.tienda === tienda) && (!CAT || o.c === CAT) && pasaFiltros(o.s));
+};
+function slideOferta(o, i, n) {
+  const nom = o.u ? `<a class="onom" href="${esc(o.u)}" target="_blank" rel="noopener">${esc(o.n)}</a>` : `<span class="onom">${esc(o.n)}</span>`;
+  const antes = o.a > o.p ? ` <small class="antes"><s>antes ${fmt(o.a)}</s></small>` : "";
+  const ahorro = o.d.pct >= 1 ? ` · <b>ahorras ${Math.round(o.d.pct)} %</b>` : "";
+  return `<article class="slide" role="group" aria-roledescription="slide" aria-label="Oferta ${i + 1} de ${n}">` +
+    `<div class="ocab"><span class="oetq">${esc(o.d.etiqueta)}</span><span class="store">${esc(o.tienda)}</span></div>` +
+    `<div class="ofila">${foto(o.img, o.c)}<div>${nom}<small>${o.m ? `<span class="marca">${esc(o.m)}</span>` : ""}${etqCat(o.c)}</small></div></div>` +
+    `<p class="oprecio"><b>${fmt(o.p)}</b>${antes}</p>` +
+    `<small class="otxt">${esc(o.d.texto)}${ahorro}</small>` +
+    `<small class="f">al ${fecha(o.fecha)}${o.h ? ` · hasta el ${fecha(o.h)}` : ""}</small></article>`;
+}
+function pintarOfertas() {
+  const sec = $("secofertas");
+  if (!sec) return;
+  const ver = !!OF?.items.length && !$("q").value.trim();
+  if (!ver) { sec.hidden = true; return; }
+  sec.hidden = false;
+  const r = ofertasVisibles(), vis = r.slice(0, OMAX);
+  const sello = vis.map(o => o.t + "|" + o.id).join(",") + "|" + r.length;
+  const fechas = [...new Set(r.map(o => o.fecha))].sort();
+  $("ocount").textContent = !r.length ? "" : `${r.length} oferta(s)${r.length > OMAX ? `, se muestran las ${OMAX} de mayor ahorro` : ""} · lectura del ${fecha(fechas.at(-1))}`;
+  if (sello === OSELLO) return pagOfertas();
+  OSELLO = sello;
+  const filtrado = $("otipo").value || $("otienda").value || CAT || FILTROS.length;
+  $("oslides").innerHTML = !r.length ? `<p class="msg">No hay ofertas${filtrado ? " con estos filtros. Elige «Todas las ofertas», «Todas las tiendas» o «Todo» para ver las demás." : " vigentes en la última lectura."}</p>`
+    : vis.map((o, i) => slideOferta(o, i, vis.length)).join("") +
+      (r.length > OMAX ? `<article class="slide omas" role="group" aria-roledescription="slide" aria-label="Más ofertas">Hay ${r.length - OMAX} oferta(s) más. Elige una tienda o un tipo de oferta para verlas.</article>` : "");
+  if ($("oslides").scrollTo) $("oslides").scrollTo({ left: 0, behavior: "instant" });
+  pagOfertas();
+}
+// «1–4 de 40» según lo que se ve en el recuadro; ‹ y › se apagan en los extremos
+function pagOfertas() {
+  const w = $("oslides"), n = w.querySelectorAll?.(".slide:not(.omas)").length ?? 0;
+  if (!n) { $("opag").textContent = ""; $("oprev").disabled = $("onext").disabled = true; return; }
+  const ancho = w.querySelector(".slide")?.getBoundingClientRect().width || 1, paso = ancho + 12;
+  const desde = Math.min(n, Math.round((w.scrollLeft || 0) / paso) + 1), cuantas = Math.max(1, Math.floor(((w.clientWidth || ancho) + 12) / paso));
+  $("opag").textContent = `${desde}${cuantas > 1 ? "–" + Math.min(n, desde + cuantas - 1) : ""} de ${n}`;
+  $("oprev").disabled = (w.scrollLeft || 0) <= 2;
+  $("onext").disabled = (w.scrollLeft || 0) + (w.clientWidth || 0) >= (w.scrollWidth || 0) - 2;
+}
+const moverOfertas = dir => { const w = $("oslides"); w.scrollBy?.({ left: dir * Math.max(1, w.clientWidth - 24), behavior: lento() ? "smooth" : "instant" }); };
+$("oprev").onclick = () => moverOfertas(-1);
+$("onext").onclick = () => moverOfertas(1);
+$("oslides").onkeydown = e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); moverOfertas(e.key === "ArrowRight" ? 1 : -1); } };
+let oTimer;
+$("oslides").onscroll = () => { clearTimeout(oTimer); oTimer = setTimeout(pagOfertas, 80); };
+$("otipo").onchange = $("otienda").onchange = () => pintarOfertas();
 
 // ---------- Búsqueda en vivo ----------
 // Hay resultados, pero ninguno de la categoría elegida
@@ -1330,6 +1404,7 @@ const primero = (...sel) => sel.map(x => document.querySelector(x)).find(visible
 const conLista = (si, no) => () => FAV.length ? si : no;
 const GUIA = [
   { t: "Así funciona Canasta SV", tab: 1, x: "Compara los precios de los supermercados de El Salvador. En unos pasos verás cómo buscar un producto, guardarlo en una lista y comparar tu compra. La guía no cambia tus listas." },
+  { t: "Mira las ofertas vigentes", tab: 1, el: () => $("secofertas"), x: "Con el buscador vacío ves las ofertas de cada tienda: 2x1, la 2.ª unidad con descuento y precios rebajados, primero las de mayor ahorro. Desliza o usa ‹ y ›, y elige un tipo de oferta o una tienda. Cada oferta vale solo en su tienda." },
   { t: "Busca un producto", tab: 1, q: true, escribir: true, el: () => $("q"), x: "Escribe un producto o una marca. Los resultados del catálogo aparecen mientras escribes." },
   { t: "Filtra por categoría", tab: 1, q: true, el: () => $("cats"), x: "Toca una categoría, como Carnes o Bebidas, para ver solo esos productos. Cada producto lleva una etiqueta del color de su categoría. «Todo» los muestra de nuevo." },
   { t: "Consulta las tiendas en el momento", tab: 1, q: true, el: () => $("buscarbtn"), x: "Si no lo encuentras o quieres el precio de hoy, toca el botón verde «Buscar»: se consulta cada supermercado al instante." },
@@ -1479,5 +1554,6 @@ fetch("data/productos.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw
   if (D.supers.length < 2) { $("comp").checked = false; $("comp").disabled = true; $("comp").parentElement.title = "Se activa cuando haya 2 o más tiendas con datos"; }
   catConFotos = D.items.some(it => it.img);
   pintarCats(); render(); pintarFav(); pintarHistorial();
+  cargarOfertas();
   if (D.resto) cargarResto();
 }).catch(() => { $("fecha").textContent = "No se pudo cargar el catálogo."; $("tabla").innerHTML = "<tr><td>No se pudieron cargar los precios. Si abriste el archivo directo, usa GitHub Pages o un servidor local (python3 -m http.server).</td></tr>"; pintarFav(); }).finally(() => { $("cargando").hidden = true; });

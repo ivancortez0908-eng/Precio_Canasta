@@ -225,6 +225,20 @@ a.chip{text-decoration:none}
 .mtienda{display:grid;grid-template-columns:minmax(90px,35%) 1fr;gap:8px;text-align:right;font-size:.9rem}
 .mtienda .mts{text-align:left}.mtienda .msel{grid-column:1/-1;text-align:left}.msel .opciones{margin:0}.msel .opciones select{width:100%;max-width:none}/* el selector usa todo el renglón */.mtienda small{display:block;color:var(--mute);font-weight:400}
 .mtienda.best{background:var(--best);color:var(--bestInk)}.mtienda.best small{color:var(--bestInk)}.mtienda.na{color:var(--mute);font-size:.85rem}
+/* Ofertas vigentes: slides que se deslizan de lado dentro de su recuadro (sin mover la página) */
+.slides{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,calc((100% - 36px)/4));gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:2px 2px 6px;scrollbar-width:thin;min-width:0}
+@media (prefers-reduced-motion:reduce){.slides{scroll-behavior:auto}}
+.slide{scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;background:var(--surf);border-radius:8px;box-shadow:var(--sh);padding:12px;min-width:0}
+.slide .ocab{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.oetq{display:inline-block;padding:2px 10px;border-radius:999px;background:#f7b928;color:#000;font-weight:700;font-size:.95rem}
+.slide .ofila{display:flex;gap:10px;align-items:flex-start}.slide .ofila>div{min-width:0}
+.slide .onom{color:var(--ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere}.slide a.onom:hover{text-decoration:underline}
+.slide small{display:block;color:var(--mute)}.slide .oprecio{margin:0;font-size:1.2rem}.slide .oprecio b{color:var(--ink)}
+.slide .oprecio small.antes{display:inline;font-size:.85rem;margin-left:6px}
+.slide small.otxt{color:var(--ink);font-weight:600}.slide small.otxt b{color:var(--bestInk)}
+.slide.omas{justify-content:center;text-align:center;color:var(--mute);box-shadow:none;border:1px dashed var(--borde)}
+.opag{display:flex;align-items:center;justify-content:center;gap:12px}.opag button{min-width:40px;font-size:1.2rem;padding:2px 12px}.opag button:disabled{opacity:.45;cursor:default}
+#opag{color:var(--mute);font-size:.88rem;min-width:110px;text-align:center}
 .mtienda a{color:inherit;font-weight:700}.mtienda small.promo{display:inline-block}.mtienda small.f,.mtienda small.product-source{font-size:.72rem}
 /* Ventana mediana: las cuatro pestañas caben junto al logo; «Cómo funciona» se acorta a «Guía» y, en la más angosta, el nombre queda solo para lectores */
 @media (min-width:701px) and (max-width:1100px){.tabs button{padding:0 10px;gap:6px}.guiabtn .larga{display:none}.guiabtn .corta{display:inline}}
@@ -261,6 +275,8 @@ a.chip{text-decoration:none}
   .tot b{font-size:1.15rem}.tn{font-size:.85rem}.tl{font-size:.72rem}
   /* 16 px en campos: Safari del iPhone no hace zoom al tocarlos */
   main input,main input[type=search],main select,dialog input,.listas select,.opciones select,.subbarra select{font-size:16px}
+  /* Ofertas: una slide casi completa y la orilla de la siguiente, para que se note que se desliza */
+  .slides{grid-auto-columns:82%;gap:8px}.opag button{min-width:44px}
 }
 </style>
 </head>
@@ -291,6 +307,20 @@ a.chip{text-decoration:none}
       <button type="submit">Agregar<span class="larga"> filtro</span></button>
       <span class="fchips" id="fchips" aria-live="polite"></span>
     </form>
+    <section class="seccion ofertas" id="secofertas" aria-labelledby="otit" hidden>
+      <div class="subbarra"><h2 id="otit">Ofertas vigentes</h2>
+        <div class="filtros"><select id="otipo" aria-label="Tipo de oferta">
+          <option value="">Todas las ofertas</option>
+          <option value="cantidad">2x1, 3x2 y más</option>
+          <option value="segundo">2.ª con descuento</option>
+          <option value="rebaja">Precio rebajado</option>
+        </select>
+        <select id="otienda" aria-label="Tienda de las ofertas"><option value="">Todas las tiendas</option></select></div>
+      </div>
+      <p class="msg" id="ocount" aria-live="polite"></p>
+      <div class="slides" id="oslides" role="region" aria-roledescription="carrusel" aria-label="Ofertas vigentes" tabindex="0"></div>
+      <div class="opag"><button type="button" id="oprev" aria-label="Ofertas anteriores">‹</button><span id="opag" aria-live="polite"></span><button type="button" id="onext" aria-label="Más ofertas">›</button></div>
+    </section>
     <section class="seccion" id="secvivo" hidden>
       <div class="subbarra"><div class="titulo"><h2>En las tiendas ahora</h2><button id="infov" class="infobtn" aria-expanded="false" aria-controls="infopanel" aria-label="Detalles de la búsqueda">!</button></div>
         <select id="ordv" aria-label="Ordenar resultados de las tiendas">
@@ -459,9 +489,9 @@ a.chip{text-decoration:none}
 <section id="imprimir" aria-hidden="true"></section>
 
 <!-- ?v= obliga al navegador a descargar los archivos nuevos junto con esta página: súbelo al cambiar cualquiera de ellos -->
-<script src="config.js?v=2026-12-23-h"></script>
-<script src="comparador.js?v=2026-12-23-h"></script>
-<script src="exportar.js?v=2026-12-23-h"></script>
-<script src="app.js?v=2026-12-23-h"></script>
+<script src="config.js?v=2026-12-23-ofertas"></script>
+<script src="comparador.js?v=2026-12-23-ofertas"></script>
+<script src="exportar.js?v=2026-12-23-ofertas"></script>
+<script src="app.js?v=2026-12-23-ofertas"></script>
 </body>
 </html>

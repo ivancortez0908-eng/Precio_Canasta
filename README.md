@@ -6,7 +6,8 @@ Comparador de precios de supermercados de El Salvador. Descarga el catálogo com
 1. `scraper/catalogo.mjs` descarga todo el catálogo de cada tienda activa a `data/catalogo/<tienda>.json` (la base de productos).
 2. `scraper/emparejar.mjs` agrupa los productos equivalentes entre tiendas y genera `data/productos.json`, que lee la página.
 3. `scraper/historial.mjs` guarda en `data/historial.json` los precios que cambiaron (sin consultar las tiendas).
-4. Una GitHub Action ejecuta los tres pasos todos los días a las 6:00 a. m. de El Salvador (o a mano en **Actions → Actualizar precios → Run workflow**).
+4. `scraper/ofertas.mjs` junta en `data/ofertas.json` las ofertas vigentes de cada tienda (sin consultar las tiendas).
+5. Una GitHub Action ejecuta los cuatro pasos todos los días a las 6:00 a. m. de El Salvador (o a mano en **Actions → Actualizar precios → Run workflow**).
 
 ## Cómo se decide que dos productos son iguales
 1. **Código de barras (EAN):** la señal más confiable. Solo se usa si su dígito de control es correcto y tiene al menos 8 cifras significativas (los códigos internos cortos de productos a granel no se usan).
@@ -72,6 +73,11 @@ En computadora, las tablas del catálogo, de la búsqueda en las tiendas y de Mi
 Cada producto del catálogo y de Mi lista tiene el desplegable **Precio en el tiempo**, que muestra cómo cambió su precio en cada tienda. No hace consultas nuevas. Después de cada actualización, `scraper/historial.mjs` compara los precios recién descargados con los anteriores y guarda en `data/historial.json` solo los que cambiaron. Para rehacer el historial completo desde las versiones guardadas en git: `node scraper/historial.mjs --git`.
 
 La pestaña **Historial** junta todo en una tabla: cada producto del catálogo en cada tienda con su primer precio, el precio actual, el cambio (▲ subió / ▼ bajó, en %), cuántas veces cambió, el más bajo y el más alto y una línea con su evolución; **Ver fechas** lista cada cambio. Filtra por producto o marca y por tienda, y elige **Con cambios**, **Subieron**, **Bajaron** o **Todos**. Los productos que ya no están en el catálogo no aparecen. Tampoco hace consultas nuevas.
+
+## Ofertas vigentes
+Con el buscador vacío, la página **Buscar** muestra **Ofertas vigentes**: una slide por oferta, que se desliza de lado (o con ‹ y ›), primero las de mayor ahorro. Cada slide dice la oferta («2x1», «2.ª al 50 %», «2 x $2.20», «−20 %»), la tienda, el precio, el precio anterior si la tienda lo publica, cuánto se ahorra y hasta cuándo vale si la tienda lo dice. Se filtra por tipo (**2x1, 3x2 y más**, **2.ª con descuento**, **Precio rebajado**), por tienda y con las categorías y los filtros de texto de la página. Cada oferta vale solo en su tienda.
+
+La lectura diaria guarda con cada producto la oferta y el precio anterior que publica la tienda (las mismas reglas que la búsqueda en vivo): Walmart, Despensa de Don Juan y Maxi Despensa con sus ofertas internas vigentes y su precio de lista; Super Selectos con «Seleccione 2X$…», las imágenes de 2x1 y segundo con descuento y el precio «Antes». Superea no publica ofertas en los datos que se leen. Después, `scraper/ofertas.mjs` escribe `data/ofertas.json` con las que de verdad abaratan; las que ya terminaron o las de una tienda cuya lectura tiene más de 3 días no entran.
 
 ## Grupos de variantes
 Un grupo junta el mismo producto en sus variantes, aunque sean de marcas o presentaciones distintas. Por ejemplo, «Leche entera 1 L» de varias marcas sirve para ver cuál conviene. En **Buscar**, marca la casilla de cada variante y toca **Agrupar variantes**: «Grupo nuevo» viene elegido y escribes su nombre ahí mismo (Enter crea el grupo), o eliges un grupo que ya tienes para agregarlas. También puedes crear un grupo vacío con **⋯ › Nuevo grupo** en la pestaña Grupos. En la pestaña **Grupos** ves lo más barato por libra, litro o unidad, el precio más bajo y lo más barato en cada tienda. No hace consultas nuevas: los precios del catálogo se actualizan con cada catálogo y los de la búsqueda en tiendas guardan su fecha.

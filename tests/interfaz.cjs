@@ -20,6 +20,10 @@ const server = http.createServer((req, res) => {
   req.url = req.url.split('?')[0];   // los scripts llevan ?v= de versión
   const archivos = { '/': 'index.html', '/app.js': 'app.js', '/comparador.js': 'comparador.js', '/exportar.js': 'exportar.js' };
   if (req.url === '/data/historial.json') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ actualizado: '2026-10-17', fechas: ['2026-10-02', '2026-10-09', '2026-10-17'], tiendas: ['Super Selectos', 'Walmart'], p: { '1|a1': [0, 0.95, 2, 0.89], '0|a2': [0, 0.85] } })); return; }
+  // Ofertas vigentes: 6 para que las slides se deslicen (las precios son ficticios)
+  if (req.url === '/data/ofertas.json') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ actualizado: '2026-10-17', supers: ['Super Selectos', 'Walmart'], fechas: ['2026-10-17', '2026-10-17'],
+    items: [['2x1', 2], ['Segundo al 50%', 3.25], ['2 x $2.20', 1.33], ['3x2', 1.1], [null, .9, 1.2], [null, 2.5, 3]].map(([o, p, a], i) => ({ t: i % 2, id: 'o' + i, n: `Producto en oferta ${i + 1}`, m: 'Marca', p,
+      ...(o ? { o } : {}), ...(a ? { a } : {}), u: 'https://t.test/o' + i, img: i ? 'https://img.test/o.png' : 'https://img.test/rota.png' })) })); return; }
   if (req.url === '/scraper/descartadas.json') { res.setHeader('Content-Type', 'application/json'); res.end('[]'); return; }
   if (req.url === '/scraper/equivalencias.json') { res.setHeader('Content-Type', 'application/json'); res.end('[]'); return; }
   if (req.url === '/config.js') { res.setHeader('Content-Type', 'text/javascript'); res.end('window.API_VIVO="https://worker.test";'); return; }
@@ -65,6 +69,27 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('#cats button[aria-pressed=true]').innerText(), 'Abarrotes');
     assert.equal(await page.locator('#tabla tbody tr').count(), 1);
     await page.locator('#cats').getByRole('button', { name: 'Todo' }).click();
+    // Ofertas vigentes: slides que se deslizan dentro de su recuadro, mayor ahorro primero; ‹ y › las mueven
+    await page.locator('#oslides .slide').first().waitFor();
+    assert.equal(await page.locator('#secofertas').isVisible(), true);
+    assert.equal(await page.locator('#oslides .slide').count(), 6);
+    assert.equal(await page.locator('#oslides .slide .oetq').first().innerText(), '2x1');
+    assert.match(await page.locator('#ocount').innerText(), /6 oferta\(s\) · lectura del 17\/10/);
+    assert.equal(await page.locator('#oprev').isDisabled(), true);
+    assert.match(await page.locator('#opag').innerText(), /^1–4 de 6$/);
+    await page.locator('#onext').click();
+    await page.waitForFunction(() => document.querySelector('#oslides').scrollLeft > 0);
+    await page.waitForFunction(() => !document.querySelector('#oprev').disabled);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.locator('#otipo').selectOption('segundo');
+    assert.equal(await page.locator('#oslides .slide').count(), 1);
+    await page.locator('#otipo').selectOption('');
+    if (process.env.CANASTA_CAPTURAS) { fs.mkdirSync(process.env.CANASTA_CAPTURAS, { recursive: true }); await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'ofertas-escritorio.png') }); }
+    // Al escribir en el buscador las slides se quitan para dejar los resultados
+    await page.locator('#q').fill('arroz');
+    assert.equal(await page.locator('#secofertas').isVisible(), false);
+    await page.locator('#q').fill('');
+    assert.equal(await page.locator('#secofertas').isVisible(), true);
     // Precio en el tiempo: se descarga al abrirlo; una línea por tienda con su cambio
     await page.locator('#tabla details.hist summary').first().click();
     await page.locator('#tabla details.hist .hfila').first().waitFor();
@@ -136,6 +161,7 @@ const server = http.createServer((req, res) => {
           rodea: !e || (parseFloat(l.left) <= Math.max(4, e.left) && parseFloat(l.top) <= Math.max(4, e.top) && parseFloat(l.left) + parseFloat(l.width) >= Math.min(innerWidth - 4, e.right)),
           dentro: c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight }; });
       assert.ok(p.rodea && p.dentro, JSON.stringify(p));
+      if (p.t === 'Mira las ofertas vigentes') assert.deepEqual([p.id, p.centro, p.q], ['secofertas', false, '']);
       if (p.t === 'Busca un producto') assert.equal(p.q, 'arroz');
       if (p.t === 'Consulta las tiendas en el momento') assert.equal(p.id, 'buscarbtn');   // el botón «Buscar», no el del escáner
       if (p.t === 'O escanea el código de barras') assert.equal(p.id, 'escanear');
@@ -348,6 +374,15 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('#tabla').isVisible(), false);
     assert.match(await page.locator('#mcat .mitem').first().innerText(), /Arroz Blanco Precisa 1 lb[^]*✓\s*Super Selectos\s*\$0\.85[^]*Walmart\s*\$0\.89[^]*\$0\.85 por lb/);
     if (process.env.CANASTA_CAPTURAS) await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'catalogo-movil.png') });
+    // Celular: las ofertas se deslizan dentro de su recuadro (una slide y la orilla de la siguiente) sin mover la página
+    await page.getByRole('searchbox', { name: 'Buscar producto' }).fill('');
+    await page.locator('#oslides .slide').first().waitFor();
+    const slideMovil = await page.locator('#oslides .slide').first().boundingBox();
+    assert.ok(slideMovil.width > 390 * .6 && slideMovil.x + slideMovil.width <= 390, JSON.stringify(slideMovil));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#secofertas button, #secofertas select')].filter(e => e.getBoundingClientRect().height)
+      .map(e => [e.id, Math.round(e.getBoundingClientRect().height)]).filter(([, h]) => h < 44)), []);
+    if (process.env.CANASTA_CAPTURAS) await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'ofertas-movil.png') });
     await page.getByRole('searchbox', { name: 'Buscar producto' }).fill('leche salud');
     await page.getByRole('button', { name: 'Buscar en las tiendas' }).click();
     await page.locator('#mvivo .mitem').first().waitFor();

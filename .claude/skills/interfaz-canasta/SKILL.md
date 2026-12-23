@@ -49,6 +49,8 @@ main (todo el ancho, 16 px de margen lateral)
  │    form#fbuscar.controls (#q · button#escanear.scanbtn (código de barras) · «Buscar en las tiendas» button#buscarbtn.pri) → #fecha («Catálogo actualizado al 22 de octubre.», nada más)
  │    → div#cats.cats (role=group «Filtrar por categoría»): «Todo» + las categorías con productos; filtra el catálogo y los resultados de las tiendas
  │    → form#ffiltro.cfiltros: filtros «Contiene / No contiene» + palabra; se suman y aplican al catálogo y a las tiendas
+ │    → section#secofertas.ofertas, solo con el buscador vacío y si hay data/ofertas.json: .subbarra (h2 «Ofertas vigentes» · .filtros: #otipo · #otienda) → #ocount
+ │         → div#oslides.slides (carrusel: article.slide, se desliza de lado dentro del recuadro) → .opag (‹ #oprev · #opag «1–4 de N» · › #onext)
  │    → section#secvivo, tras buscar en las tiendas: .subbarra (.titulo: h2 «En las tiendas ahora» + button#infov.infobtn «!» · #ordv) → #estvb (solo buscando, error o sin resultados)
  │         → #infopanel plegable (#estv con tiendas, resultados y hora · #ocultos con «Mostrar todos» · aviso) → .wrap>table#tv / #mvivo
  │    → section#seccat: .subbarra (h2#cattit · .filtros: casilla #comp «2 o más tiendas» / «2+ tiendas» en celular · #ord, por defecto «Mayor diferencia») → #count → .wrap>table#tabla / #mcat → «Mostrar más»
@@ -117,6 +119,7 @@ Siempre de arriba abajo: **controles → estado → tabla → resumen**.
 | cuadro emergente | `<dialog>` con `h2`, contenido y botón «Listo» al final; `showModal()`. Si el cuadro cambia datos (p. ej. «Guardar en una lista»), los cambios quedan pendientes y al final, a la derecha, van «Cancelar» y «Guardar» (`.pri`); Esc equivale a Cancelar |
 | texto plegable | `details > summary` |
 | guía de uso | `GUIA` en `app.js`: cada paso con título `t`, texto `x`, elemento `el()` y estado (`tab`, `q` búsqueda de ejemplo, `dlg` cuadro de listas, `nombre`). `dialog#guia` con `.guia-luz` (hueco con sombra `--velo` sobre el elemento) y `.guia-tarjeta` con `.guia-flecha` que lo señala; sin elemento visible, al centro. «Salir de la guía · Anterior · Siguiente/Terminar»; Esc sale. La guía solo muestra: no marca casillas ni crea listas, y al salir deja la búsqueda, la pestaña y el desplazamiento como estaban. Si agregas una parte importante a la página, agrega su paso |
+| slides | `div.slides` (grid en columna, `overflow-x:auto`, `scroll-snap`; 4 a la vista en escritorio, 82 % del ancho en celular para que se vea la orilla de la siguiente) con `article.slide[role=group][aria-roledescription=slide]`; debajo `.opag` con ‹ ›, que se apagan en los extremos, y la posición. Sin cambio automático de slide. Oferta: `.oetq` (amarillo de oferta, texto negro) + `.store`, foto, nombre con enlace, `.oprecio` con `small.antes`, `small.otxt` («Lleva 2 por … · ahorras 17 %») y `small.f` con la fecha |
 | aviso al pie | `section.ayuda` (borde izquierdo verde) con botones «Sí / No» |
 | cambio de precio | `cambioHist(r)` en `app.js`: `.hsube` (`--warn`, «▲ subió 5.5 %») / `.hbaja` (`--marca`, «▼ bajó 3.0 %») / `.higual`; flecha y texto, nunca solo el color. Evolución con `lineaHist(serie)` (línea en escalones) y las fechas en `details.hfechas` |
 
