@@ -1,3 +1,15 @@
+# Bitácora — 23 de diciembre de 2026 (lectura diaria de precios)
+
+## Cambios
+- «Actualizar precios» pasa de lunes y jueves a todos los días a las 6:00 a. m. de El Salvador (`cron: "0 12 * * *"`). Varios precios de Selectos cambian de un día a otro (ofertas de mitad de semana) y con dos lecturas por semana no se veían.
+- `concurrency` en el workflow: si GitHub atrasa una corrida, la siguiente espera a que termine en vez de chocar al guardar.
+- El histórico (`data/historial.json`) no cambia de formato: sigue guardando un punto por cambio de precio, así que crece poco aunque se lea a diario.
+
+## Límites
+- GitHub puede arrancar las corridas programadas con horas de atraso; la fecha que se guarda es la de la lectura.
+- Repositorio público: los minutos de Actions no tienen costo. Cada corrida tarda unos 8 minutos.
+- Son 7 lecturas por semana a cada tienda en vez de 2; Selectos mantiene su pausa de 3 segundos entre peticiones.
+
 # Bitácora — 22 de diciembre de 2026 (columna «Por pieza»)
 
 ## Cambios
