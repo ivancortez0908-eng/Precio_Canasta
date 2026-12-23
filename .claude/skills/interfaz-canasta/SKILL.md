@@ -41,7 +41,7 @@ Usa siempre las variables de `:root`; nunca colores sueltos (salvo el amarillo d
 ```
 header.top (fija, 56 px; 52 px en celular)
  ├─ h1.brand  logo (canasta en SVG) + «Canasta SV» (único h1)
- ├─ nav.tabs  [ícono] Buscar | [ícono] Mi lista [.badge n] | [ícono] Grupos [.badge n]   ← centradas; en celular, barra fija abajo
+ ├─ nav.tabs  [ícono] Buscar | [ícono] Mi lista [.badge n] | [ícono] Grupos [.badge n] | [ícono] Historial   ← centradas; en celular, barra fija abajo
  └─ .sp > button#guiabtn.guiabtn  «Cómo funciona» (en celular «Guía»), arriba a la derecha
 main (todo el ancho, 16 px de margen lateral)
  ├─ p.msg.intro   una línea que explica el sitio
@@ -54,7 +54,8 @@ main (todo el ancho, 16 px de margen lateral)
  │    → section#seccat: .subbarra (h2#cattit · .filtros: casilla #comp «2 o más tiendas» / «2+ tiendas» en celular · #ord, por defecto «Mayor diferencia») → #count → .wrap>table#tabla / #mcat → «Mostrar más»
  ├─ #p2 Mi lista:  .controls.listas (#lsel · «Actualizar precios» .pri · .menu «⋯») → #favmsg → #favresumen → #favest → .wrap.solo-escritorio>table#tfav
                     → #mfav (lista compacta, solo celular) → section.cart#favres
- └─ #p3 Grupos: .controls.listas (#gsel · .menu «⋯» Renombrar | Eliminar) → #gmsg → section.cart#gres (lo más barato) → .wrap.solo-escritorio>table#tgrupo → #mgrupo
+ ├─ #p3 Grupos: .controls.listas (#gsel · .menu «⋯» Renombrar | Eliminar) → #gmsg → section.cart#gres (lo más barato) → .wrap.solo-escritorio>table#tgrupo → #mgrupo
+ └─ #p4 Historial: .controls#hctl (#hq · #htienda) → #hmsg (lecturas y cuántos precios cambiaron) → section#hsec: .subbarra (h2#htit · #hver Con cambios/Subieron/Bajaron/Todos · #hord) → #hcount → .wrap.solo-escritorio>table#thist / #mhist → «Mostrar más» #hmas
 section#ayuda.ayuda   pregunta de aportes, al pie, solo cuando aplica
 footer#foot           fecha y origen de los datos
 dialog#dlista         «Guardar en una lista»
@@ -64,8 +65,8 @@ section#imprimir      hoja para PDF; solo visible al imprimir
 ```
 
 - Un solo buscador: al escribir filtra el catálogo; Enter o «Buscar en las tiendas» consulta cada tienda (`vivo`). No vuelvas a separar Catálogo y En vivo en pestañas.
-- Pestañas: ícono SVG en línea (`stroke: currentColor`, `aria-hidden`) + una o dos palabras; nada de emojis. Hay tres pestañas (Buscar, Mi lista, Grupos), el máximo. Una pestaña nueva iría **al final** de `nav.tabs`, con su panel `#pN` y `hidden`. Actualiza `pestana()`, las flechas del teclado (`onkeydown` de `.tabs`) y deja `role="tab"`/`aria-selected`.
-- No agregues menús desplegables a la barra superior: tres pestañas como máximo; lo demás va dentro del panel.
+- Pestañas: ícono SVG en línea (`stroke: currentColor`, `aria-hidden`) + una o dos palabras; nada de emojis. Hay cuatro pestañas (Buscar, Mi lista, Grupos, Historial), el máximo: en celular no caben más en la barra de abajo. Una pestaña nueva iría **al final** de `nav.tabs`, con su panel `#pN` y `hidden`. Actualiza `pestana()`, las flechas del teclado (`onkeydown` de `.tabs`) y deja `role="tab"`/`aria-selected`.
+- No agregues menús desplegables a la barra superior: cuatro pestañas como máximo; lo demás va dentro del panel.
 - Títulos de sección dentro de un panel: `.subbarra` con `h2` (1rem, seminegrita: nunca más grande que «Canasta SV») a la izquierda y sus filtros a la derecha, compactos: `label.chk` y `select` como etiquetas redondas con borde, de ancho automático (en celular, en una fila bajo el título, 44 px de alto y 16 px de letra). Opciones de orden en dos o tres palabras.
 - La página principal lleva poco texto: sin sugerencias ni tarjetas extra; lo que hay que explicar va en la guía de uso. Si se buscó en las tiendas y el catálogo no tiene resultados, la sección del catálogo se oculta.
 
@@ -117,6 +118,7 @@ Siempre de arriba abajo: **controles → estado → tabla → resumen**.
 | texto plegable | `details > summary` |
 | guía de uso | `GUIA` en `app.js`: cada paso con título `t`, texto `x`, elemento `el()` y estado (`tab`, `q` búsqueda de ejemplo, `dlg` cuadro de listas, `nombre`). `dialog#guia` con `.guia-luz` (hueco con sombra `--velo` sobre el elemento) y `.guia-tarjeta` con `.guia-flecha` que lo señala; sin elemento visible, al centro. «Salir de la guía · Anterior · Siguiente/Terminar»; Esc sale. La guía solo muestra: no marca casillas ni crea listas, y al salir deja la búsqueda, la pestaña y el desplazamiento como estaban. Si agregas una parte importante a la página, agrega su paso |
 | aviso al pie | `section.ayuda` (borde izquierdo verde) con botones «Sí / No» |
+| cambio de precio | `cambioHist(r)` en `app.js`: `.hsube` (`--warn`, «▲ subió 5.5 %») / `.hbaja` (`--marca`, «▼ bajó 3.0 %») / `.higual`; flecha y texto, nunca solo el color. Evolución con `lineaHist(serie)` (línea en escalones) y las fechas en `details.hfechas` |
 
 ## 5. Textos
 

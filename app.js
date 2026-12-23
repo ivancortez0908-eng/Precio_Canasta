@@ -69,7 +69,7 @@ function aplicarAnchos(tabla) {
     return w ? `#${tabla} tr>:nth-child(${i + 1}){width:${w}px;min-width:${w}px;max-width:${w}px;white-space:normal;overflow-wrap:anywhere}` : "";
   }).join("");
 }
-const REPINTAR = { tabla: () => render(), tv: () => pintarVivo(), tfav: () => pintarFav() };
+const REPINTAR = { tabla: () => render(), tv: () => pintarVivo(), tfav: () => pintarFav(), thist: () => { hlimite = 60; pintarHistorial(); } };
 document.addEventListener?.("click", e => {
   const b = e.target.closest?.("button.ordbtn"); if (!b) return;
   const o = estTabla(b.dataset.tabla), col = b.dataset.col;
@@ -414,11 +414,84 @@ document.addEventListener?.("toggle", e => {
   if (!d?.matches?.("details.hist")) return;
   histAbiertos[d.open ? "add" : "delete"](d.dataset.tipo + ":" + d.dataset.k);
   if (!d.open) return;
-  cargandoHist ??= fetch("data/historial.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : null))
-    .then(x => { HIST = x && Array.isArray(x.fechas) && x.p ? x : { fechas: [], tiendas: [], p: {} }; })
-    .catch(() => { HIST = { fechas: [], tiendas: [], p: {} }; }).finally(llenarHist);
+  cargarHist();
   llenarHist();
 }, true);
+// Descarga data/historial.json una sola vez (al abrir «Precio en el tiempo» o la pestaña Historial)
+function cargarHist() {
+  return cargandoHist ??= fetch("data/historial.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : null))
+    .then(x => { HIST = x && Array.isArray(x.fechas) && x.p ? x : { fechas: [], tiendas: [], p: {} }; })
+    .catch(() => { HIST = { fechas: [], tiendas: [], p: {} }; }).finally(() => { llenarHist(); pintarHistorial(); });
+}
+
+// ---------- Pestaña Historial: cómo cambió el precio de cada producto en cada tienda ----------
+// Una fila por producto y tienda del catálogo actual que tiene historial (data/historial.json). No hace consultas nuevas.
+// Los productos que ya no están en el catálogo no se muestran: el historial solo guarda su clave, sin nombre.
+let HFILAS = null, HSELLO = "", hlimite = 60;
+const miles = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+function filasHist() {
+  const sello = `${D.actualizado}|${D.items.length}|${HIST.actualizado}|${HIST.fechas.length}`;
+  if (HFILAS && HSELLO === sello) return HFILAS;
+  const out = [], vistas = new Set();
+  for (const it of D.items) for (const e of it.t) {
+    const tienda = D.supers[e[0]], ti = HIST.tiendas.indexOf(tienda);
+    const k = ti < 0 ? "" : claveHist(ti, e[7], e[2]), s = k && !vistas.has(k) ? HIST.p[k] : null;
+    if (!s?.length) continue;
+    vistas.add(k);
+    const pts = [];
+    for (let i = 0; i < s.length; i += 2) pts.push([HIST.fechas[s[i]], s[i + 1], s[i]]);
+    const ps = pts.map(x => x[1]), antes = ps[0], ahora = ps.at(-1);
+    out.push({ it, e, tienda, s: pts, antes, ahora, pct: (ahora - antes) / antes * 100, n: pts.length - 1, min: Math.min(...ps), max: Math.max(...ps) });
+  }
+  HFILAS = out; HSELLO = sello;
+  return out;
+}
+const HCOLS = { prod: r => r.it.n, tienda: r => r.tienda, antes: r => r.antes, ahora: r => r.ahora, pct: r => r.pct, n: r => r.n };
+// «▲ subió 5.5 %» / «▼ bajó 3.0 %» / «igual que al inicio» (flecha y texto: no depende solo del color)
+const cambioHist = r => Math.abs(r.pct) < 0.05 ? `<span class="higual">${r.n ? "igual que al inicio" : "sin cambios"}</span>`
+  : `<span class="${r.pct > 0 ? "hsube" : "hbaja"}"><span aria-hidden="true">${r.pct > 0 ? "▲" : "▼"}</span> ${r.pct > 0 ? "subió" : "bajó"} ${Math.abs(r.pct).toFixed(1)} %</span>`;
+const fechasHist = r => r.s.length < 2 ? "" : `<details class="hfechas"><summary>Ver fechas</summary><ol>${r.s.map(([f, p]) => `<li>${fecha(f)}: ${fmt(p)}</li>`).join("")}</ol></details>`;
+function pintarHistorial() {
+  if ($("tab4").getAttribute("aria-selected") !== "true") return;   // solo con la pestaña abierta (descarga el historial)
+  const limpiar = msg => { $("hmsg").textContent = msg; $("hcount").textContent = $("thist").innerHTML = $("mhist").innerHTML = ""; $("hmas").hidden = true; $("hsec").hidden = true; };
+  if (!D) return limpiar("Cargando el catálogo…");
+  if (!HIST) { cargarHist(); return limpiar("Cargando el historial…"); }
+  if (!HIST.fechas.length) return limpiar("Aún no hay historial de precios. Se arma solo con cada actualización del catálogo.");
+  const todas = filasHist();
+  $("hsec").hidden = false;
+  const conCambio = todas.filter(r => r.n > 0).length;
+  $("hmsg").textContent = `${HIST.fechas.length} lecturas, del ${fechaLarga(HIST.fechas[0])} al ${fechaLarga(HIST.fechas.at(-1))}. ${miles(conCambio)} de ${miles(todas.length)} precios cambiaron en ese tiempo.`;
+  // Tiendas: las del historial que están en el catálogo; se conserva la elegida
+  const ts = [...new Set(todas.map(r => r.tienda))], sel = $("htienda"), elegida = sel.value;
+  const ops = `<option value="">Todas las tiendas</option>` + ts.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  if (sel.innerHTML !== ops) { sel.innerHTML = ops; sel.value = ts.includes(elegida) ? elegida : ""; }
+  const q = norm($("hq").value).split(/\s+/).filter(Boolean), tienda = sel.value, ver = $("hver").value, ord = $("hord").value;
+  let r = todas.filter(x => (!tienda || x.tienda === tienda) && q.every(t => x.it.s.includes(t) || norm(x.tienda).includes(t))
+    && (ver === "todos" || (ver === "sube" ? x.pct >= 0.05 : ver === "baja" ? x.pct <= -0.05 : x.n > 0)));
+  if (ord === "pct") r.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct) || b.n - a.n);
+  if (ord === "n") r.sort((a, b) => b.n - a.n || Math.abs(b.pct) - Math.abs(a.pct));
+  if (ord === "nom") r.sort((a, b) => a.it.n.localeCompare(b.it.n, "es"));
+  r = ordenarTabla("thist", r, (x, col) => HCOLS[col]?.(x));
+  $("htit").textContent = ver === "sube" ? "Precios que subieron" : ver === "baja" ? "Precios que bajaron" : ver === "todos" ? "Todos los precios" : "Precios que cambiaron";
+  $("hcount").textContent = r.length ? `${miles(r.length)} producto(s) por tienda${r.length > hlimite ? `; se muestran los primeros ${hlimite}` : ""}.`
+    : "Ningún precio coincide. Prueba con otra palabra, otra tienda o «Todos».";
+  const vis = r.slice(0, hlimite);
+  const nom = x => `${esc(x.it.n)}<small>${x.it.m ? `<span class="marca">${esc(x.it.m)}</span>` : "Marca no indicada"}${tam(x.it) ? " · " + tam(x.it) : ""}</small>`;
+  const precio = (x, p) => /^https?:/.test(x.e[2] || "") ? `<a href="${esc(x.e[2])}" target="_blank" rel="noopener">${fmt(p)}</a>` : fmt(p);
+  const rango = x => x.min === x.max ? "—" : `${fmt(x.min)} – ${fmt(x.max)}`;
+  $("thist").innerHTML = !vis.length ? "" : `<thead><tr>${enc("thist", "prod", "Producto", "t")}${enc("thist", "tienda", "Tienda", "t")}${enc("thist", "antes", "Primer precio", "n")}${enc("thist", "ahora", "Precio actual", "n")}${enc("thist", "pct", "Cambio", "n")}${enc("thist", "n", "Cambios", "n")}${enc("thist", "rango", "Más bajo – más alto")}${enc("thist", "linea", "Evolución")}</tr></thead><tbody>` +
+    vis.map(x => `<tr><td><div class="pfila">${foto(x.it.img, x.it.c)}<div>${nom(x)}${fechasHist(x)}</div></div></td>` +
+      `<td><span class="store">${esc(x.tienda)}</span></td>` +
+      `<td>${fmt(x.antes)}<small class="f">al ${fecha(x.s[0][0])}</small></td>` +
+      `<td>${precio(x, x.ahora)}<small class="f">desde el ${fecha(x.s.at(-1)[0])}</small></td>` +
+      `<td>${cambioHist(x)}</td><td>${x.n}</td><td>${rango(x)}</td><td>${x.s.length > 1 ? lineaHist(x.s) : ""}</td></tr>`).join("") + "</tbody>";
+  aplicarAnchos("thist");
+  $("mhist").innerHTML = vis.map(x => `<article class="mitem"><div class="mfila confoto">${foto(x.it.img, x.it.c)}<span class="mnom">${nom(x)}</span>` +
+    `<span class="mprecios">${chip(x.tienda, x.ahora, false)}${x.s.length > 1 ? lineaHist(x.s) : ""}</span>` +
+    `<span class="mpu"><small>${fmt(x.antes)} (${fecha(x.s[0][0])}) → ${fmt(x.ahora)} (${fecha(x.s.at(-1)[0])}) · ${cambioHist(x)}${x.n > 1 ? ` · ${x.n} cambios` : ""}</small>${fechasHist(x)}</span></div></article>`).join("");
+  $("hmas").hidden = r.length <= hlimite;
+  if ($("guia").open) guiaColocar();   // la guía señala la tabla cuando termina de cargar
+}
 const dif = it => { const v = it.t.map(x => x[1]); return it.t.length > 1 ? (Math.max(...v) - Math.min(...v)) / Math.min(...v) : -1; };
 
 // Un texto de solo cifras con dígito de control válido es un código de barras
@@ -1064,20 +1137,22 @@ $("aenviar").onclick = async () => {
 
 // ---------- Pestañas y eventos ----------
 function pestana(n) {
-  for (const i of [1, 2, 3]) { $("p" + i).hidden = i !== n; $("tab" + i).setAttribute("aria-selected", i === n); $("tab" + i).tabIndex = i === n ? 0 : -1; }
+  for (const i of [1, 2, 3, 4]) { $("p" + i).hidden = i !== n; $("tab" + i).setAttribute("aria-selected", i === n); $("tab" + i).tabIndex = i === n ? 0 : -1; }
   if (n === 1) { render(); pintarVivo(); }
   // Al abrir Mi lista se consultan los productos que no se actualizaron hoy
   if (n === 2) { pintarFav(); actualizarViejos(); }
   if (n === 3) pintarGrupos();
+  if (n === 4) { hlimite = 60; pintarHistorial(); }
 }
 $("tab1").onclick = () => pestana(1);
 $("tab2").onclick = () => pestana(2);
 $("tab3").onclick = () => pestana(3);
+$("tab4").onclick = () => pestana(4);
 document.querySelector(".tabs").onkeydown = e => {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
   e.preventDefault();
-  const actual = [1, 2, 3].find(i => $("tab" + i).getAttribute("aria-selected") === "true");
-  const siguiente = e.key === "Home" ? 1 : e.key === "End" ? 3 : e.key === "ArrowRight" ? actual % 3 + 1 : (actual + 1) % 3 + 1;
+  const actual = [1, 2, 3, 4].find(i => $("tab" + i).getAttribute("aria-selected") === "true");
+  const siguiente = e.key === "Home" ? 1 : e.key === "End" ? 4 : e.key === "ArrowRight" ? actual % 4 + 1 : (actual + 2) % 4 + 1;
   pestana(siguiente); $("tab" + siguiente).focus();
 };
 $("q").oninput = $("comp").onchange = () => { limite = 60; render(); };
@@ -1091,6 +1166,10 @@ $("cats").onclick = e => {
   render(); pintarVivo();
 };
 $("mas").onclick = () => { limite += 60; render(); };
+// Historial: filtrar por texto y tienda, qué precios ver y orden. Elegir un orden en la lista deja sin efecto el del encabezado.
+$("hq").oninput = $("htienda").onchange = $("hver").onchange = () => { hlimite = 60; pintarHistorial(); };
+$("hord").onchange = () => { if (TABLAS.thist?.col) { delete TABLAS.thist.col; guardarTablas(); } hlimite = 60; pintarHistorial(); };
+$("hmas").onclick = () => { hlimite += 60; pintarHistorial(); };
 // Filtros: «Agregar filtro» suma uno; cada etiqueta lo quita; «Quitar filtros» los quita todos
 function pintarFiltros() {
   $("fchips").innerHTML = FILTROS.map((f, i) => `<button type="button" class="fchip${f.no ? " no" : ""}" data-f="${i}" aria-label="Quitar filtro: ${f.no ? "no contiene" : "contiene"} ${esc(f.txt)}">${f.no ? "No contiene" : "Contiene"} «${esc(f.txt)}» <span aria-hidden="true">✕</span></button>`).join("") +
@@ -1269,6 +1348,8 @@ const GUIA = [
     x: conLista("Ajusta la cantidad con − y +. Cada tienda muestra su precio y su fecha; con «Cambiar producto» eliges otra presentación si no es la correcta.", "Cuando agregues productos, cada uno mostrará su cantidad (− y +) y el precio de cada tienda con su fecha. Con «Cambiar producto» eliges otra presentación si no es la correcta.") },
   { t: "Compara tu compra", tab: 2, el: () => primero("#favtot"),
     x: conLista("Verde: la tienda más barata para toda la lista (o hasta 2 % más). Amarillo: hasta 10 % más cara. Rojo: más cara o le faltan productos. También ves cuánto pagas combinando tiendas.", "Con productos en la lista verás el total en cada tienda: verde la más barata, amarillo hasta 10 % más cara y rojo más cara o con productos faltantes.") },
+  { t: "Mira cómo cambian los precios", tab: 4, el: () => primero("#thist tbody tr", "#mhist .mitem", "#tab4"),
+    x: "En Historial ves cada producto con el precio que tenía al inicio, el de ahora y cuántas veces cambió. Filtra por tienda o elige «Subieron» o «Bajaron»." },
   { t: "¡Listo!", el: () => $("guiabtn"), x: "Vuelve a ver esta guía cuando quieras con este botón." }
 ];
 let guiaPaso = 0, guiaPrevio = null, guiaTimer = null, guiaDemo = "";
@@ -1348,7 +1429,7 @@ function guiaFin() {
 }
 $("guiabtn").onclick = () => {
   if (guiaPrevio) return;
-  guiaPrevio = { q: $("q").value, tab: $("p1").hidden ? 2 : 1, y: window.scrollY };
+  guiaPrevio = { q: $("q").value, tab: [1, 2, 3, 4].find(i => !$("p" + i).hidden) || 1, y: window.scrollY };
   guiaDemo = ["leche", "arroz", "frijol", "huevos"].find(w => D?.items.some(it => it.s.includes(w))) || "leche";
   window.addEventListener("resize", guiaColocar); window.addEventListener("scroll", guiaColocar, true);
   $("guia").showModal();
@@ -1385,7 +1466,7 @@ function cargarResto() {
     D.items.push(...x.items);
     catParecidos.clear(); catConFotos = D.items.some(it => it.img);
     refrescarFavs(); pintarCats(); render(); pintarFav();
-  }).catch(() => {}).finally(() => { D.resto = null; render(); });
+  }).catch(() => {}).finally(() => { D.resto = null; render(); pintarHistorial(); });
 }
 fetch("data/productos.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
   D = d;
@@ -1397,6 +1478,6 @@ fetch("data/productos.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw
     : `Catálogo del ${fechaLarga(D.actualizado)}. En Mi lista, cada precio lleva la fecha en que se consultó. Precios en USD de las tiendas en línea; pueden diferir de los precios en sala.`;
   if (D.supers.length < 2) { $("comp").checked = false; $("comp").disabled = true; $("comp").parentElement.title = "Se activa cuando haya 2 o más tiendas con datos"; }
   catConFotos = D.items.some(it => it.img);
-  pintarCats(); render(); pintarFav();
+  pintarCats(); render(); pintarFav(); pintarHistorial();
   if (D.resto) cargarResto();
 }).catch(() => { $("fecha").textContent = "No se pudo cargar el catálogo."; $("tabla").innerHTML = "<tr><td>No se pudieron cargar los precios. Si abriste el archivo directo, usa GitHub Pages o un servidor local (python3 -m http.server).</td></tr>"; pintarFav(); }).finally(() => { $("cargando").hidden = true; });

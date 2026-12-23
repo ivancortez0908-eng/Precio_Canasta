@@ -1,3 +1,16 @@
+# Bitácora — 23 de diciembre de 2026 (pestaña Historial)
+
+## Cambios
+- Nueva pestaña **Historial**, al final de las pestañas (ícono de gráfica). Muestra en una tabla cada producto del catálogo en cada tienda con historial: primer precio y su fecha, precio actual, cambio en % («▲ subió» en rojo, «▼ bajó» en verde, siempre con flecha y texto), cuántas veces cambió, el más bajo y el más alto, y la línea de su evolución. «Ver fechas» lista cada cambio.
+- Filtros: texto (producto o marca), tienda, «Con cambios / Subieron / Bajaron / Todos» y orden «Mayor cambio / Más cambios / Nombre». Encabezados ordenables y de ancho ajustable como las demás tablas. Se muestran 60 y «Mostrar más».
+- En celular, lista compacta (`#mhist`) con la tienda, el precio actual, la línea y «antes → ahora».
+- Lee `data/historial.json` (el mismo de «Precio en el tiempo»), una sola vez, al abrir la pestaña. No hace consultas nuevas.
+- Paso nuevo en la guía de uso. La guía vuelve a la pestaña en que estabas (antes, desde Grupos volvía a Mi lista).
+- `?v=2026-12-23-h`.
+
+## Validación
+- `node --test tests/canasta.test.cjs`; `tests/interfaz.cjs` revisa la tabla, los filtros, las fechas y la vista de celular (una fila, 44 px, sin desplazamiento lateral) con datos simulados.
+
 # Bitácora — 23 de diciembre de 2026 (lectura diaria de precios)
 
 ## Cambios
