@@ -896,3 +896,88 @@ test('tamaño: «cada uno» multiplica por los envases y «1,200 g» son 1200 g 
     'Jabón Max Poder Duox Naranja 3 pack 1,200 g': '1200 g', 'Jabón Dove Fresh Pepino 8 pack - 720 g': '720 g', 'Leche 1,5 L': '1500 ml' };
   for (const [n, esperado] of Object.entries(casos)) { const t = parseTamano(n); assert.equal(`${t?.q} ${t?.u}`, esperado, n); }
 });
+
+test('ofertas: la lectura diaria guarda las de VTEX (vigentes y que cuadran) y las de Selectos, con su precio anterior', async () => {
+  const { ofertaVtex, armarOfertas } = await import(pathToFileURL(path.join(__dirname, '..', 'scraper', 'ofertas.mjs')).href);
+  const { parseSelectos } = await import(pathToFileURL(path.join(__dirname, '..', 'scraper', 'tiendas.mjs')).href);
+  const hoy = '2026-12-23';
+  // Formatos reales de Walmart Centroamérica (los mismos del Worker)
+  assert.deepEqual(ofertaVtex({ Price: 1.33, ListPrice: 1.5, PromotionTeasers: [{ Name: 'Promo,1.1x2,2026-09-17-2026-12-31-1 TYPE_PROMO_GPP', Conditions: { MinimumQuantity: 2 } }] }, hoy),
+    { promo: '2 x $2.20', hasta: '2026-12-31', antes: 1.5 });
+  assert.deepEqual(ofertaVtex({ Price: .54, Teasers: [{ '<Name>k__BackingField': 'PromoCombinaEnFijo,0.5x3,2026-10-05-2027-01-05-1 TYPE_PROMO_CMF', '<Conditions>k__BackingField': { '<MinimumQuantity>k__BackingField': 3 } }] }, hoy),
+    { promo: '3 x $1.50', hasta: '2027-01-05' });
+  assert.deepEqual(ofertaVtex({ Price: 2.49, ListPrice: 2.49, PromotionTeasers: [{ Name: 'Promo,2.1x2,2020-01-01-2020-12-31-1 TYPE_PROMO_GPP' }] }, hoy), {});   // vencida y sin rebaja
+  assert.deepEqual(ofertaVtex({ Price: .78, PromotionTeasers: [{ Name: 'Promo,0.7x2,2026-01-01-2099-12-31-1', Conditions: { MinimumQuantity: 3 } }] }, hoy), {});   // no cuadra
+  // Selectos: viñeta «Seleccione 2X$0.90», precio «Antes:» y la imagen tipoPromoMM/2-50.png (segundo al 50 %)
+  const sel = parseSelectos(fs.readFileSync(path.join(__dirname, 'datos', 'selectos-busqueda.html'), 'utf8'));
+  assert.deepEqual(sel.map(x => [x.id, x.precio, x.promo ?? null, x.antes ?? null]),
+    [['21702', .5, 'Seleccione 2X$0.90', null], ['89275', 1.1, null, 1.25], ['77412', 3.25, 'Segundo al 50%', null]]);
+  // De los catálogos a data/ofertas.json: solo lo que abarata; una oferta que terminó se quita; un catálogo viejo no entra
+  const d = armarOfertas([
+    { tienda: 'Walmart', fecha: '2026-12-23', items: [
+      { id: '1', nombre: 'Gaseosa 1.25 L', marca: 'Coca Cola', precio: 1.33, promo: '2 x $2.20', hasta: '2026-12-31', antes: 1.5, url: 'https://w.test/1/p', img: 'https://img.test/1.png' },
+      { id: '2', nombre: 'Café 25 g', precio: .54, promo: '3 x $1.50', hasta: '2026-12-20', url: 'https://w.test/2/p' },   // ya terminó
+      { id: '3', nombre: 'Leche 1 L', precio: 1, promo: '2 x $2.00', url: 'https://w.test/3/p' },                        // no abarata
+      { id: '4', nombre: 'Arroz 1 lb', precio: .9, antes: 1.1, hasta: '2026-12-20', url: 'https://w.test/4/p' },        // la rebaja sigue
+      { id: '5', nombre: 'Frijol 1 lb', precio: 1.2, url: 'https://w.test/5/p' }] },
+    ...sel.length ? [{ tienda: 'Super Selectos', fecha: '2026-12-22', items: sel }] : [],
+    { tienda: 'Superea', fecha: '2026-12-10', items: [{ id: '9', nombre: 'Aceite', precio: 3, antes: 4 }] }], hoy);
+  assert.deepEqual(d.supers, ['Super Selectos', 'Walmart']);
+  assert.deepEqual(d.fechas, ['2026-12-22', '2026-12-23']);
+  assert.deepEqual(d.items.map(o => [d.supers[o.t], o.id, o.o ?? null, o.a ?? null, o.h ?? null]), [
+    ['Super Selectos', '21702', 'Seleccione 2X$0.90', null, null], ['Super Selectos', '89275', null, 1.25, null], ['Super Selectos', '77412', 'Segundo al 50%', null, null],
+    ['Walmart', '1', '2 x $2.20', 1.5, '2026-12-31'], ['Walmart', '4', null, 1.1, null]]);
+});
+test('ofertas: tipo, etiqueta, texto y ahorro de cada oferta (las mismas reglas que Mi lista)', () => {
+  const { detalleOferta } = require('../comparador.js');
+  const d = detalleOferta({ p: 1.33, promo: '2 x $2.20', antes: 1.5 });
+  assert.deepEqual([d.tipos, d.etiqueta, d.texto, Math.round(d.pct)], [['cantidad', 'rebaja'], '2 x $2.20', 'Lleva 2 por $2.20', 17]);
+  assert.deepEqual((({ tipos, etiqueta, texto, pct }) => [tipos, etiqueta, texto, pct])(detalleOferta({ p: 1, promo: '2x1' })), [['cantidad'], '2x1', 'Lleva 2 y paga 1', 50]);
+  assert.deepEqual((({ tipos, etiqueta, pct }) => [tipos, etiqueta, pct])(detalleOferta({ p: 2, promo: 'Segundo al 50%' })), [['segundo'], '2.ª al 50 %', 25]);
+  assert.deepEqual((({ tipos, etiqueta, texto }) => [tipos, etiqueta, texto])(detalleOferta({ p: 1, antes: 1.25 })), [['rebaja'], '−20 %', 'Precio rebajado']);
+  assert.equal(detalleOferta({ p: 1, promo: '2 x $2.00' }), null);   // no abarata
+  assert.equal(detalleOferta({ p: 1, antes: 1 }), null);
+});
+test('ofertas: slides en Buscar con filtros por tipo, tienda y categoría; se ocultan al buscar', async () => {
+  const ofertas = { actualizado: '2026-12-23', supers: ['Super Selectos', 'Walmart'], fechas: ['2026-12-22', '2026-12-23'], items: [
+    { t: 1, id: '1', n: 'Gaseosa Coca Cola 1.25 L', m: 'Coca Cola', p: 1.33, o: '2 x $2.20', a: 1.5, h: '2099-12-31', u: 'https://w.test/1/p', img: 'https://img.test/1.png' },
+    { t: 0, id: '2', n: 'Atún Pacífico Azul 140 g', m: 'Pacífico Azul', p: 3.25, o: 'Segundo al 50%', u: 'https://www.superselectos.com/products?productId=2' },
+    { t: 0, id: '3', n: 'Detergente Rinso 1 kg', m: 'Rinso', p: 2, o: '2x1', u: 'javascript:alert(1)' },
+    { t: 1, id: '4', n: 'Arroz Precisa 1 lb', m: 'Precisa', p: .9, a: 1.1, u: 'https://w.test/4/p' },
+    { t: 1, id: '5', n: 'Café Coscafé 25 g', p: .54, o: '3 x $1.50', h: '2020-01-01', u: 'https://w.test/5/p' }] };   // terminó
+  const datos = { supers: ['Walmart'], actualizado: '2026-12-23', items: [{ n: 'Arroz Precisa 1 lb', m: 'Precisa', q: 454, u: 'g', t: [[0, .9, 'https://w.test/4/p', .9, 'Arroz', 'Precisa', '', '4']] }] };
+  const ui = interfaz({ datos, archivos: { 'data/ofertas.json': ofertas } });
+  ui.el('secvivo').hidden = true;   // como en index.html: sin búsqueda en las tiendas
+  await terminar(); await terminar(); await terminar();
+  assert.equal(ui.el('secofertas').hidden, false);
+  const html = () => ui.el('oslides').innerHTML;
+  // Mayor ahorro primero: 2x1 (50 %), segundo al 50 % (25 %), arroz (−18 %), gaseosa (17 %); el café ya terminó
+  assert.deepEqual([...html().matchAll(/class="oetq">([^<]+)/g)].map(m => m[1]), ['2x1', '2.ª al 50 %', '−18 %', '2 x $2.20']);
+  assert.doesNotMatch(html(), /Café/);
+  assert.match(html(), /Lleva 2 por \$2\.20 · <b>ahorras 17 %<\/b>/);
+  assert.match(html(), /<b>\$1\.33<\/b> <small class="antes"><s>antes \$1\.50<\/s>/);
+  assert.match(html(), /hasta el 31\/12/);
+  assert.match(html(), /<span class="store">Walmart<\/span>/);
+  assert.doesNotMatch(html(), /javascript:/);   // solo enlaces https
+  assert.match(ui.el('ocount').textContent, /^4 oferta\(s\) · lectura del 23\/12$/);
+  assert.match(ui.el('otienda').innerHTML, /<option value="Super Selectos">[^]*<option value="Walmart">/);
+  ui.run('$("otipo").value = "segundo"; pintarOfertas()');
+  assert.deepEqual([...html().matchAll(/class="oetq">([^<]+)/g)].map(m => m[1]), ['2.ª al 50 %']);
+  ui.run('$("otipo").value = "rebaja"; pintarOfertas()');
+  assert.match(html(), /Gaseosa[^]*Arroz|Arroz[^]*Gaseosa/);
+  ui.run('$("otipo").value = ""; $("otienda").value = "Super Selectos"; pintarOfertas()');
+  assert.equal((html().match(/class="slide"/g) || []).length, 2);
+  ui.run('$("otienda").value = ""; CAT = "limpieza"; pintarOfertas()');
+  assert.match(html(), /Detergente/); assert.doesNotMatch(html(), /Gaseosa|Arroz/);
+  ui.run('CAT = "bebe"; pintarOfertas()');
+  assert.match(html(), /No hay ofertas con estos filtros/);
+  ui.run('CAT = ""; $("q").value = "arroz"; render()');   // con búsqueda se ven los resultados, no las slides
+  assert.equal(ui.el('secofertas').hidden, true);
+  ui.run('$("q").value = ""; render()');
+  assert.equal(ui.el('secofertas').hidden, false);
+  // Sin archivo de ofertas (antes de la primera lectura que las guarda) la sección no aparece
+  const sin = interfaz({ datos });
+  sin.el('secvivo').hidden = true;
+  await terminar(); await terminar(); await terminar();
+  assert.equal(sin.el('secofertas').hidden, true);
+});

@@ -48,6 +48,29 @@
     const grupo = pr.total != null ? Math.round(pr.total * 100) : pr.segundo != null ? c + Math.round(c * (100 - pr.segundo) / 100) : pr.paga * c;
     return grupo < pr.n * c ? Math.floor(cant / pr.n) * grupo + (cant % pr.n) * c : c * cant;
   }
+  // Detalle de la oferta de un precio de UNA tienda ({ p, promo, antes }) para las slides «Ofertas vigentes»: tipos
+  // («cantidad» = 2x1, 3x2 o «N x $T»; «segundo» = 2.ª unidad con descuento; «rebaja» = precio anterior tachado), etiqueta
+  // corta, texto y el mayor ahorro en %. Solo cuenta lo que de verdad abarata; sin oferta, null.
+  function detalleOferta(v) {
+    if (!precioValido(v.p)) return null;
+    const c = Math.round(v.p * 100), pr = leerPromo(v.promo), out = { tipos: [], pct: 0, etiqueta: "", texto: "" };
+    if (pr) {
+      const g = costo(v, pr.n);
+      if (g < c * pr.n) {
+        out.tipos.push(pr.segundo != null ? "segundo" : "cantidad");
+        out.pct = (1 - g / (c * pr.n)) * 100;
+        out.etiqueta = pr.total != null ? `${pr.n} x $${pr.total.toFixed(2)}` : pr.segundo != null ? `2.ª al ${pr.segundo} %` : `${pr.n}x${pr.paga}`;
+        out.texto = pr.total != null ? `Lleva ${pr.n} por $${pr.total.toFixed(2)}` : pr.segundo != null ? `La 2.ª unidad al ${pr.segundo} % de descuento` : `Lleva ${pr.n} y paga ${pr.paga}`;
+      }
+    }
+    if (precioValido(v.antes) && v.antes > v.p) {
+      const pct = (1 - v.p / v.antes) * 100;
+      out.tipos.push("rebaja");
+      if (!out.etiqueta) { out.etiqueta = pct >= 1 ? `−${Math.round(pct)} %` : "Rebaja"; out.texto = "Precio rebajado"; }
+      out.pct = Math.max(out.pct, pct);
+    }
+    return out.tipos.length ? out : null;
+  }
   function resumir(favoritos, tiendas) {
     const res = tiendas.map(s => {
       let centavos = 0, faltan = 0;
@@ -192,7 +215,7 @@
     const n = piezas(x.nombre || x.n), p = x.precio ?? (x.t?.length ? Math.min(...x.t.map(e => e[1])) : null);
     return n && p > 0 ? { pp: p / n, n } : null;
   }
-  const api = { piezas, porPieza, puVisible, esChica, equivalente, precioValido, resumir, leerPromo, costo, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones };
+  const api = { piezas, porPieza, puVisible, esChica, equivalente, precioValido, resumir, leerPromo, costo, detalleOferta, palabrasBusqueda, coincideBusqueda, dia, gtin, categoria, NOMBRES_CATEGORIA, reducirAporte, ordenarOpciones };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Canasta = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

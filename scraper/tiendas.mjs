@@ -1,7 +1,9 @@
 // Cada tienda con activa:true debe tener catalogo(): generador que entrega
-// { id, nombre, marca, ean, precio, url, cat, img } por cada producto disponible (img: foto de la tienda, puede ir vacía).
+// { id, nombre, marca, ean, precio, url, cat, img } por cada producto disponible (img: foto de la tienda, puede ir vacía),
+// y si la tienda los publica: promo (oferta por cantidad), antes (precio anterior) y hasta (último día de la oferta).
 import { readFile } from "node:fs/promises";
 import { parseTamano } from "./normalizar.mjs";
+import { ofertaVtex, ofertaSelectos, hoySV } from "./ofertas.mjs";
 const UA = "CanastaSV/1.0 (comparador de precios sin fines de lucro)";
 const CANASTA = JSON.parse(await readFile(new URL("./canasta.json", import.meta.url), "utf8"));
 const CONFIG_JS = await readFile(new URL("../config.js", import.meta.url), "utf8").catch(() => "");
@@ -74,13 +76,14 @@ const apiVivo = () => (CONFIG_JS.match(/API_VIVO\s*=\s*"([^"]+)"/) || [])[1] || 
 function vtex(base, nombre) {
   return async function* () {
     const vistos = new Set(), rech = { sinPrecio: 0, sinStock: 0 };
+    const hoy = hoySV();   // las ofertas VTEX traen fechas: fuera de ellas no valen
     const mapear = (it, cat) => {
       const sku = it.items?.[0], o = sku?.sellers?.[0]?.commertialOffer;
       if (!o || !(o.Price > 0)) { rech.sinPrecio++; return null; }
       if (!(o.IsAvailable ?? o.AvailableQuantity > 0)) { rech.sinStock++; return null; }
       return { id: String(it.productId), nombre: it.productName, marca: it.brand || "", ean: sku.ean || "",
         desc: (it.description || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 220),
-        precio: o.Price, url: it.link || `${base}/${it.linkText}/p`, cat, img: fotoVtex(sku.images?.[0]?.imageUrl) };
+        precio: o.Price, url: it.link || `${base}/${it.linkText}/p`, cat, img: fotoVtex(sku.images?.[0]?.imageUrl), ...ofertaVtex(o, hoy) };
     };
     let a = 0, n = 0;
     for (const t of CANASTA.terminos) {
@@ -108,7 +111,8 @@ function vtex(base, nombre) {
       for (const x of j.resultados || []) {
         if (x.tienda !== nombre || vistos.has(x.id)) continue;
         vistos.add(x.id);
-        yield { id: x.id, nombre: x.nombre, marca: x.marca, ean: "", desc: "", precio: x.precio, url: x.url, cat: t, img: foto(x.img) };
+        yield { id: x.id, nombre: x.nombre, marca: x.marca, ean: "", desc: "", precio: x.precio, url: x.url, cat: t, img: foto(x.img),
+          ...(x.promo ? { promo: x.promo } : {}), ...(x.antes > x.precio ? { antes: x.antes } : {}) };   // el Worker ya lee las ofertas
       }
     }
   };
@@ -152,13 +156,14 @@ export function parseSelectos(html) {
       if (src) fotos[m[2]] = foto(deco(src));
       continue;
     }
-    const antes = texto(h.slice(fin, m.index)).replace(/Seleccione\s*\d+\s*X\s*\$\s*[\d.,]+/gi, "");
+    const crudo = h.slice(fin, m.index), tramo = texto(crudo);
+    const antes = tramo.replace(/Seleccione\s*\d+\s*X\s*\$\s*[\d.,]+/gi, "");
     fin = m.index + m[0].length;
     const pr = antes.match(/\$\s*(\d{1,3}(?:,\d{3})*\.\d{2})/);
     if (!pr) continue;
-    const href = deco(m[1]);
-    out.push({ id: m[2], nombre, marca: detectarMarca(nombre), ean: "", desc: "", precio: parseFloat(pr[1].replace(",", "")),
-               url: href.startsWith("http") ? href : SS + (href.startsWith("/") ? "" : "/") + href, img: fotos[m[2]] || "" });
+    const href = deco(m[1]), precio = parseFloat(pr[1].replace(",", ""));
+    out.push({ id: m[2], nombre, marca: detectarMarca(nombre), ean: "", desc: "", precio,
+               url: href.startsWith("http") ? href : SS + (href.startsWith("/") ? "" : "/") + href, img: fotos[m[2]] || "", ...ofertaSelectos(crudo, tramo, precio) });
   }
   return out;
 }

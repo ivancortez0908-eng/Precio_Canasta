@@ -1,3 +1,18 @@
+# Bitácora — 23 de diciembre de 2026 (ofertas vigentes)
+
+## Cambios
+- La lectura diaria guarda la oferta (`promo`), el precio anterior (`antes`) y, en VTEX, el último día de la oferta (`hasta`) de cada producto en `data/catalogo/`. Reglas iguales a las del Worker: VTEX solo con ofertas vigentes que cuadran con `MinimumQuantity` y `ListPrice > Price`; Selectos con la viñeta «Seleccione NX$T», las imágenes `tipoPromoMM` de `/special-deals` y el `span.antes`. El plan B de VTEX (por el Worker) conserva las ofertas que el Worker ya trae. Superea no las publica en los campos que se leen.
+- Nuevo paso `scraper/ofertas.mjs` (sin red) en «Actualizar precios»: escribe `data/ofertas.json` solo con las ofertas que abaratan (`leerPromo`/`costo` de `comparador.js`), sin las que ya terminaron ni las de una tienda cuya lectura tiene más de 3 días.
+- **Ofertas vigentes** en Buscar (`section#secofertas`, entre los filtros y los resultados): slides que se deslizan de lado dentro de su recuadro, con ‹ y › y «1–4 de N». Mayor ahorro primero, hasta 60 (luego una slide que invita a filtrar). Cada slide: etiqueta de la oferta, tienda, foto, nombre con enlace a la tienda, precio, «antes» tachado, texto («Lleva 2 por $2.20 · ahorras 17 %») y fecha. Filtros por tipo y tienda; también aplican la categoría y los filtros de texto. Solo se ve con el buscador vacío; se descarga `data/ofertas.json` después del catálogo y, si no existe, la sección no aparece.
+- `Canasta.detalleOferta` (tipos, etiqueta, texto y ahorro de una oferta), paso nuevo en la guía de uso y `?v=2026-12-23-ofertas`.
+
+## Validación
+- `node --test tests/canasta.test.cjs`: lectura de ofertas VTEX y Selectos, armado de `data/ofertas.json`, `detalleOferta` y las slides con sus filtros. `tests/interfaz.cjs` revisa las slides en escritorio y celular (390 px, sin desplazar la página, 44 px) y el paso de la guía. Corre en GitHub (aquí no hay Chromium).
+
+## Límites
+- `data/ofertas.json` aparece con la primera lectura diaria después de unir el cambio (o con «Run workflow»). Hasta entonces la sección no se muestra.
+- Las ofertas son las de la última lectura: una oferta de un solo día puede ya no estar. Las ofertas COMBO y otras que no dicen cuánto se paga no se interpretan.
+
 # Bitácora — 23 de diciembre de 2026 (pestaña Historial)
 
 ## Cambios
