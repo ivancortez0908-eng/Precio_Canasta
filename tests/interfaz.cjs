@@ -95,7 +95,7 @@ const server = http.createServer((req, res) => {
     await page.locator('#hq').fill('');
     if (process.env.CANASTA_CAPTURAS) { fs.mkdirSync(process.env.CANASTA_CAPTURAS, { recursive: true }); await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'historial-escritorio.png') }); }
     // Ventanas medianas: las cuatro pestañas caben en la barra superior sin salirse ni desplazar la página
-    for (const w of [720, 820, 1000]) {
+    for (const w of [720, 820, 870, 1000, 1110]) {
       await page.setViewportSize({ width: w, height: 900 });
       assert.deepEqual(await page.evaluate(() => { const n = document.querySelector('.tabs'), b = [...n.querySelectorAll('button')].map(x => x.getBoundingClientRect()), g = document.querySelector('#guiabtn').getBoundingClientRect();
         return [n.scrollWidth <= n.clientWidth + 1, document.documentElement.scrollWidth <= innerWidth, b.at(-1).right <= g.left, b[0].left >= document.querySelector('.brand').getBoundingClientRect().right]; }), [true, true, true, true], 'ancho ' + w);

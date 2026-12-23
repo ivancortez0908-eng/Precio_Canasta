@@ -6,6 +6,7 @@
 - En celular, lista compacta (`#mhist`) con la tienda, el precio actual, la línea y «antes → ahora».
 - Lee `data/historial.json` (el mismo de «Precio en el tiempo»), una sola vez, al abrir la pestaña. No hace consultas nuevas.
 - Paso nuevo en la guía de uso. La guía vuelve a la pestaña en que estabas (antes, desde Grupos volvía a Mi lista).
+- Entre 701 y 1100 px las pestañas se compactan y «Cómo funciona» pasa a «Guía» para que quepan las cuatro; hasta 860 px el nombre «Canasta SV» queda solo para lectores de pantalla (el logo sigue).
 - `?v=2026-12-23-h`.
 
 ## Validación

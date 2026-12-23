@@ -226,8 +226,9 @@ a.chip{text-decoration:none}
 .mtienda .mts{text-align:left}.mtienda .msel{grid-column:1/-1;text-align:left}.msel .opciones{margin:0}.msel .opciones select{width:100%;max-width:none}/* el selector usa todo el renglón */.mtienda small{display:block;color:var(--mute);font-weight:400}
 .mtienda.best{background:var(--best);color:var(--bestInk)}.mtienda.best small{color:var(--bestInk)}.mtienda.na{color:var(--mute);font-size:.85rem}
 .mtienda a{color:inherit;font-weight:700}.mtienda small.promo{display:inline-block}.mtienda small.f,.mtienda small.product-source{font-size:.72rem}
-/* Ventana mediana: las cuatro pestañas caben junto al logo; «Cómo funciona» se acorta a «Guía» y el nombre queda solo para lectores */
-@media (min-width:701px) and (max-width:960px){.tabs button{padding:0 10px;gap:6px}.guiabtn .larga{display:none}.guiabtn .corta{display:inline}.brand b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+/* Ventana mediana: las cuatro pestañas caben junto al logo; «Cómo funciona» se acorta a «Guía» y, en la más angosta, el nombre queda solo para lectores */
+@media (min-width:701px) and (max-width:1100px){.tabs button{padding:0 10px;gap:6px}.guiabtn .larga{display:none}.guiabtn .corta{display:inline}}
+@media (min-width:701px) and (max-width:860px){.brand b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:700px){
   .cfiltros select,.cfiltros input,.cfiltros>button,.fchip{min-height:44px;font-size:16px}.cfiltros{flex-wrap:wrap}.cfiltros select{width:auto;flex:none;padding:5px 6px 5px 10px}.cfiltros input{flex:1 1 0;width:0;min-width:80px}.cfiltros>button{flex:none}
   .cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:4px 0 10px;padding:2px}.cats::-webkit-scrollbar{display:none}.cats button{min-height:44px;font-size:.95rem}
