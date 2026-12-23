@@ -226,7 +226,7 @@ a.chip{text-decoration:none}
 .mtienda .mts{text-align:left}.mtienda .msel{grid-column:1/-1;text-align:left}.msel .opciones{margin:0}.msel .opciones select{width:100%;max-width:none}/* el selector usa todo el renglón */.mtienda small{display:block;color:var(--mute);font-weight:400}
 .mtienda.best{background:var(--best);color:var(--bestInk)}.mtienda.best small{color:var(--bestInk)}.mtienda.na{color:var(--mute);font-size:.85rem}
 /* Ofertas vigentes: slides que se deslizan de lado dentro de su recuadro (sin mover la página) */
-.slides{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,calc((100% - 36px)/4));gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:2px 2px 6px;scrollbar-width:thin;min-width:0}
+.slides{display:grid;grid-auto-flow:column;grid-auto-columns:max(210px,calc((100% - 36px)/4));gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:2px 2px 6px;scrollbar-width:thin;min-width:0}
 @media (prefers-reduced-motion:reduce){.slides{scroll-behavior:auto}}
 .slide{scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;background:var(--surf);border-radius:8px;box-shadow:var(--sh);padding:12px;min-width:0}
 .slide .ocab{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
