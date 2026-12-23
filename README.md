@@ -71,6 +71,8 @@ En computadora, las tablas del catálogo, de la búsqueda en las tiendas y de Mi
 ## Precio en el tiempo
 Cada producto del catálogo y de Mi lista tiene el desplegable **Precio en el tiempo**, que muestra cómo cambió su precio en cada tienda. No hace consultas nuevas. Después de cada actualización, `scraper/historial.mjs` compara los precios recién descargados con los anteriores y guarda en `data/historial.json` solo los que cambiaron. Para rehacer el historial completo desde las versiones guardadas en git: `node scraper/historial.mjs --git`.
 
+La pestaña **Historial** junta todo en una tabla: cada producto del catálogo en cada tienda con su primer precio, el precio actual, el cambio (▲ subió / ▼ bajó, en %), cuántas veces cambió, el más bajo y el más alto y una línea con su evolución; **Ver fechas** lista cada cambio. Filtra por producto o marca y por tienda, y elige **Con cambios**, **Subieron**, **Bajaron** o **Todos**. Los productos que ya no están en el catálogo no aparecen. Tampoco hace consultas nuevas.
+
 ## Grupos de variantes
 Un grupo junta el mismo producto en sus variantes, aunque sean de marcas o presentaciones distintas. Por ejemplo, «Leche entera 1 L» de varias marcas sirve para ver cuál conviene. En **Buscar**, marca la casilla de cada variante y toca **Agrupar variantes**: «Grupo nuevo» viene elegido y escribes su nombre ahí mismo (Enter crea el grupo), o eliges un grupo que ya tienes para agregarlas. También puedes crear un grupo vacío con **⋯ › Nuevo grupo** en la pestaña Grupos. En la pestaña **Grupos** ves lo más barato por libra, litro o unidad, el precio más bajo y lo más barato en cada tienda. No hace consultas nuevas: los precios del catálogo se actualizan con cada catálogo y los de la búsqueda en tiendas guardan su fecha.
 

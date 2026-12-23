@@ -51,7 +51,7 @@ const server = http.createServer((req, res) => {
     assert.deepEqual(await page.evaluate(() => [1, 2].map(i => [document.querySelector('#tab' + i).getAttribute('aria-controls'), document.querySelector('#tab' + i).tabIndex,
       document.querySelector('#p' + i).getAttribute('role')])), [['p1', 0, 'tabpanel'], ['p2', -1, 'tabpanel']]);
     // Página principal: un solo buscador, sugerencias y mayores diferencias; fecha del catálogo junto al buscador
-    assert.deepEqual((await page.getByRole('tab').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')), ['Buscar', 'Mi lista 0', 'Grupos 0']);
+    assert.deepEqual((await page.getByRole('tab').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')), ['Buscar', 'Mi lista 0', 'Grupos 0', 'Historial']);
     // Página principal sin texto de más: sin sugerencias ni tarjeta de la lista
     assert.equal(await page.locator('#sug, #ilista').count(), 0);
     assert.equal(await page.locator('#secvivo').isVisible(), false);
@@ -73,6 +73,35 @@ const server = http.createServer((req, res) => {
     assert.match(historial, /Super Selectos:\s*\$0.85 sin cambios desde el 02\/10/);
     assert.equal(await page.locator('#tabla details.hist svg.linea').count(), 1);
     await page.locator('#tabla details.hist summary').first().click();
+    // Pestaña Historial: una fila por producto y tienda con su primer precio, el actual y el cambio (flecha y texto); filtros de tienda y de qué ver
+    await page.getByRole('tab', { name: 'Historial' }).click();
+    await page.locator('#thist tbody tr').first().waitFor();
+    assert.match(await page.locator('#hmsg').innerText(), /^3 lecturas, del 2 de octubre al 17 de octubre\. 1 de 2 precios cambiaron/);
+    assert.equal(await page.locator('#thist tbody tr').count(), 1);
+    assert.match(await page.locator('#thist tbody tr').innerText(), /Arroz Blanco Precisa 1 lb[^]*Walmart[^]*\$0\.95[^]*al 02\/10[^]*\$0\.89[^]*desde el 17\/10[^]*▼ bajó 6\.3 %/);
+    assert.equal(await page.locator('#thist tbody svg.linea').count(), 1);
+    assert.equal(await page.locator('#thist .hbaja').evaluate(n => getComputedStyle(n).color), 'rgb(10, 110, 55)');
+    await page.locator('#thist details.hfechas summary').click();
+    assert.match(await page.locator('#thist details.hfechas').innerText(), /02\/10: \$0\.95[^]*17\/10: \$0\.89/);
+    await page.locator('#hver').selectOption('todos');
+    assert.equal(await page.locator('#thist tbody tr').count(), 2);
+    await page.locator('#htienda').selectOption('Super Selectos');
+    assert.match(await page.locator('#thist tbody tr').innerText(), /Super Selectos[^]*sin cambios/);
+    await page.locator('#hver').selectOption('sube');
+    assert.match(await page.locator('#hcount').innerText(), /Ningún precio coincide/);
+    await page.locator('#hver').selectOption('cambio'); await page.locator('#htienda').selectOption('');
+    await page.locator('#hq').fill('arroz walmart');
+    assert.equal(await page.locator('#thist tbody tr').count(), 1);
+    await page.locator('#hq').fill('');
+    if (process.env.CANASTA_CAPTURAS) { fs.mkdirSync(process.env.CANASTA_CAPTURAS, { recursive: true }); await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'historial-escritorio.png') }); }
+    // Ventanas medianas: las cuatro pestañas caben en la barra superior sin salirse ni desplazar la página
+    for (const w of [720, 820, 870, 1000, 1110]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      assert.deepEqual(await page.evaluate(() => { const n = document.querySelector('.tabs'), b = [...n.querySelectorAll('button')].map(x => x.getBoundingClientRect()), g = document.querySelector('#guiabtn').getBoundingClientRect();
+        return [n.scrollWidth <= n.clientWidth + 1, document.documentElement.scrollWidth <= innerWidth, b.at(-1).right <= g.left, b[0].left >= document.querySelector('.brand').getBoundingClientRect().right]; }), [true, true, true, true], 'ancho ' + w);
+    }
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    await page.getByRole('tab', { name: /Buscar/ }).click();
     // Descargar los resultados del catálogo en Excel (todos los que pasan la búsqueda y los filtros)
     const [xcat] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar Excel de los resultados del catálogo' }).click()]);
     assert.match(xcat.suggestedFilename(), /^resultados-catalogo-todo-\d{4}-\d{2}-\d{2}\.xlsx$/);
@@ -293,6 +322,17 @@ const server = http.createServer((req, res) => {
     await page.getByRole('combobox', { name: 'Lista' }).selectOption({ label: 'Mensual (1)' });
     if (!(await page.getByRole('spinbutton').count())) await page.locator('#mfav .mcab').first().click();
     assert.equal(await page.getByRole('spinbutton').inputValue(), '1');
+    // Celular: Historial en lista compacta, con la barra en una sola fila, zonas de 44 px y sin desplazar la página
+    await page.getByRole('tab', { name: 'Historial' }).click();
+    await page.locator('#mhist .mitem').first().waitFor();
+    assert.equal(await page.locator('#thist').isVisible(), false);
+    assert.match(await page.locator('#mhist .mitem').first().innerText(), /Arroz Blanco Precisa 1 lb[^]*Walmart\s*\$0\.89[^]*\$0\.95 \(02\/10\) → \$0\.89 \(17\/10\)[^]*bajó 6\.3 %/);
+    assert.equal(await filas(['#hq', '#htienda']), 1);
+    assert.equal(await filas(['#hver', '#hord']), 1);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#p4 button, #p4 select, #p4 input, #p4 summary')].filter(e => e.getBoundingClientRect().height)
+      .map(e => [e.id || e.className || e.tagName, Math.round(e.getBoundingClientRect().height)]).filter(([, h]) => h < 44)), []);
+    if (process.env.CANASTA_CAPTURAS) await page.screenshot({ path: path.join(process.env.CANASTA_CAPTURAS, 'historial-movil.png'), fullPage: true });
     // Celular: catálogo y resultados de las tiendas también en lista compacta, con la tienda junto a cada precio y sin desplazar la página
     await page.getByRole('tab', { name: /Buscar/ }).click();
     // Celular: pestañas fijas abajo; filtros del catálogo compactos, en una fila y sin ocupar todo el ancho
